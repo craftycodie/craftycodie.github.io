@@ -118,12 +118,37 @@
   for (const s of sessions) minutesByDay[s.date] = (minutesByDay[s.date] || 0) + (s.minutes || 0);
   const totalMin = sessions.reduce((n, s) => n + (s.minutes || 0), 0);
   const weekMin = Object.entries(minutesByDay).filter(([d]) => dnum(d) > today - 7 && dnum(d) <= today).reduce((n, [, m]) => n + m, 0);
+  // A day counts if it has a logged session or any Anki reviews.
+  const activeDays = new Set(Object.keys(minutesByDay).filter((d) => minutesByDay[d] > 0));
+  for (const [d, a] of Object.entries(anki.activity || {})) if (a.reviews > 0) activeDays.add(d);
   function streak() {
-    const active = new Set(Object.keys(minutesByDay).filter((d) => minutesByDay[d] > 0));
-    for (const [d, a] of Object.entries(anki.activity || {})) if (a.reviews > 0) active.add(d);
-    let n = 0, d = active.has(todayS) ? today : today - 1;
-    while (active.has(dstr(d))) { n++; d--; }
+    let n = 0, d = activeDays.has(todayS) ? today : today - 1;
+    while (activeDays.has(dstr(d))) { n++; d--; }
     return n;
+  }
+  function longestStreak() {
+    let best = 0, run = 0, prev = null;
+    for (const d of [...activeDays].map(dnum).sort((a, b) => a - b)) {
+      run = prev !== null && d === prev + 1 ? run + 1 : 1;
+      best = Math.max(best, run); prev = d;
+    }
+    return best;
+  }
+  function streakCard() {
+    const n = streak(), doneToday = activeDays.has(todayS);
+    const dots = Array.from({ length: 14 }, (_, i) => {
+      const d = dstr(today - 13 + i), on = activeDays.has(d), a = (anki.activity || {})[d], m = minutesByDay[d] || 0;
+      const what = on ? [m && fmtDur(m) + ' logged', a && a.reviews && `${num(a.reviews)} Anki reviews`].filter(Boolean).join(', ') : 'no study';
+      return `<span class="sd${on ? ' on' : ''}${d === todayS ? ' today' : ''}" tabindex="0" data-tip="${esc(`${fmt(d, { weekday: 'short', year: undefined })}: ${what}`)}"><i></i><small>${fmt(d, { weekday: 'narrow', day: undefined, month: undefined, year: undefined })}</small></span>`;
+    }).join('');
+    const msg = !n ? 'Study today to start a streak.' : doneToday ? 'Today is done. Keep it going tomorrow.' : 'Study today to keep it alive.';
+    return `<section class="card streak">
+      <div class="streak-n"><span class="value">${n}</span><span class="unit">day streak</span></div>
+      <div class="streak-side">
+        <div class="streak-days" aria-label="Last 14 days">${dots}</div>
+        <div class="muted small">${msg} Longest streak: ${longestStreak()} ${longestStreak() === 1 ? 'day' : 'days'}.</div>
+      </div>
+    </section>`;
   }
   const sessionRow = (s) => `<div class="sess"><span class="t">${esc(s.start || '')}${s.end ? '–' + esc(s.end) : ''}</span>
     <span>${s.minutes ? fmtDur(s.minutes) : ''}</span>
@@ -139,7 +164,6 @@
     const kTotal = anki.kanji.length, kLearned = anki.kanji.filter((k) => k.l).length;
     const wTotal = LEVELS.reduce((n, l) => n + levelStats(l).wTotal, 0), wLearned = anki.words.filter((w) => w.l).length;
     const cur = stages.find((s) => s.total && s.learned < s.total) || stages[stages.length - 1];
-    const st = streak();
 
     // timeline
     const t0 = Math.min(...stages.map((s) => s.start)), t1 = Math.max(...stages.map((s) => s.end)) + 1;
@@ -183,11 +207,11 @@
 
     const lastSessions = sessions.slice(-5).reverse();
     app.innerHTML = `
+      ${streakCard()}
       <div class="tiles">
         <div class="tile"><div class="label">Kanji learned</div><div class="value">${num(kLearned)}</div><div class="sub">of ${num(kTotal)} in the plan</div></div>
         <div class="tile"><div class="label">Words learned</div><div class="value">${num(wLearned)}</div><div class="sub">of ${num(wTotal)} in the plan</div></div>
         <div class="tile"><div class="label">Hours logged</div><div class="value">${hours(totalMin)}</div><div class="sub">${hours(weekMin)} h in the last 7 days</div></div>
-        <div class="tile"><div class="label">Streak</div><div class="value">${st}</div><div class="sub">${st === 1 ? 'day' : 'days'} in a row</div></div>
       </div>
 
       <section class="card">

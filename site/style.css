@@ -40,6 +40,19 @@ h3 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
 .tile .value { font-size: 30px; font-weight: 700; line-height: 1.2; }
 .tile .sub { font-size: 13px; color: var(--muted); }
 
+/* streak */
+.streak { display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: center; }
+.streak-n { display: flex; align-items: baseline; gap: 10px; }
+.streak-n .value { font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.streak-n .unit { font-size: 18px; font-weight: 600; color: var(--muted); }
+.streak-side { flex: 1; min-width: 260px; }
+.streak-days { display: flex; gap: 6px; margin-bottom: 8px; }
+.sd { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; max-width: 30px; }
+.sd i { width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--track); }
+.sd.on i { background: var(--kanji); }
+.sd.today i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--muted); }
+.sd small { font-size: 11px; color: var(--muted); }
+
 /* progress meters */
 .meter { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
 .meter > i { display: block; height: 100%; border-radius: 5px; background: var(--kanji); }
