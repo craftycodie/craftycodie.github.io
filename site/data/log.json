@@ -1,1 +1,13 @@
-{"sessions":[]}
+{
+ "sessions": [
+  {
+   "date": "2027-01-01",
+   "start": "19:30",
+   "end": "19:31",
+   "minutes": 1,
+   "place": "Home",
+   "activity": "Kanji 1",
+   "notes": ""
+  }
+ ]
+}
