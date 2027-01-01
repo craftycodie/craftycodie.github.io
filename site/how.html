@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How it works · Japanese study</title>
+<script>try{var T=localStorage.getItem('theme');if(T==='light'||T==='dark')document.documentElement.dataset.theme=T;if(localStorage.getItem('lang')==='ja')document.documentElement.lang='ja';}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-page="how">
 <header class="top">
   <a class="brand" href="index.html"><span lang="ja">日本語</span> study</a>
   <nav id="nav"></nav>
+  <div class="tools">
+    <button type="button" class="tool" id="lang-toggle"></button>
+    <button type="button" class="tool icon" id="theme-toggle"></button>
+  </div>
 </header>
 <main id="app"><p class="muted">Loading…</p></main>
 <footer><span id="updated"></span></footer>

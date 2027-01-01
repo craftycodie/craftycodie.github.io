@@ -71,7 +71,8 @@
       "pace": 20,
       "start": "2027-07-10",
       "end": "2027-10-20",
-      "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
+      "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
+      "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     },
     {
       "id": "rtk04",
@@ -95,7 +96,8 @@
       "pace": 20,
       "start": "2027-11-13",
       "end": "2028-02-03",
-      "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
+      "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
+      "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     },
     {
       "id": "rtk05",
@@ -119,7 +121,8 @@
       "pace": 20,
       "start": "2028-02-28",
       "end": "2028-06-08",
-      "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
+      "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
+      "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     }
   ]
 }
