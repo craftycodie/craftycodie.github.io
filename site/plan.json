@@ -108,7 +108,7 @@
       ],
       "pace": 20,
       "start": "2028-02-04",
-      "end": "2028-02-27"
+      "end": "2028-03-09"
     },
     {
       "id": "tango-n1",
@@ -119,8 +119,8 @@
         "Ankidrone Essentials V9::5. JLPT Tango N1"
       ],
       "pace": 20,
-      "start": "2028-02-28",
-      "end": "2028-06-08",
+      "start": "2028-03-10",
+      "end": "2028-06-19",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
       "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     }
