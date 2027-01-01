@@ -389,7 +389,14 @@
         ticks.push(`<span style="left:${pos(n).toFixed(2)}%">${d.toLocaleDateString(LOC, { month: 'short', year: d.getUTCMonth() === 0 || !ticks.length ? 'numeric' : undefined, timeZone: 'UTC' })}</span>`);
       }
     }
-    const todayLine = today >= t0 && today < t1 ? `<span class="tl-today" style="left:${pos(today + 0.5).toFixed(2)}%"></span>` : '';
+    // Guide lines: the day a whole JLPT level (its kanji, vocab and grammar) is planned to be finished.
+    const guides = LEVELS.map((l) => {
+      const ends = stages.filter((s) => s.st.level === l).map((s) => s.end).concat(gStages.filter((g) => g.level === l).map((g) => g.end));
+      return ends.length ? { l, end: Math.max(...ends) } : null;
+    }).filter(Boolean);
+    const guideLines = guides.map((g) => `<span class="tl-guide" style="left:${pos(g.end + 1).toFixed(2)}%"></span>`).join('');
+    const guideLabels = guides.map((g) => `<span style="left:${pos(g.end + 1).toFixed(2)}%" tabindex="0" data-tip="${esc(t(`${g.l} complete (kanji, vocab and grammar) by ${fmt(dstr(g.end))}`, `${g.l}完了予定（漢字・語彙・文法）：${fmt(dstr(g.end))}`))}">${t(`${g.l} done`, `${g.l}完了`)}</span>`).join('');
+    const todayLine = guideLines + (today >= t0 && today < t1 ? `<span class="tl-today" style="left:${pos(today + 0.5).toFixed(2)}%"></span>` : '');
     const gRow = (s) => `
       <div class="tl-row">
         <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.done)} / ${num(s.ls.length)} ${t('lessons', 'レッスン')}</span></div>
@@ -477,7 +484,8 @@
 
       <section class="card">
         <h2>${t('Timeline', 'タイムライン')}</h2>
-        <div class="legend"><span><i class="dot"></i>${t('Kanji (RTK)', '漢字（RTK）')}</span><span><i class="dot vocab"></i>${t('Vocab (Tango)', '語彙（Tango）')}</span>${gStages.length ? `<span><i class="dot grammar"></i>${t('Grammar', '文法')}</span>` : ''}<span>${t('Solid = learned · line = today', '濃い色＝学習済み · 縦線＝今日')}</span></div>
+        <div class="legend"><span><i class="dot"></i>${t('Kanji (RTK)', '漢字（RTK）')}</span><span><i class="dot vocab"></i>${t('Vocab (Tango)', '語彙（Tango）')}</span>${gStages.length ? `<span><i class="dot grammar"></i>${t('Grammar', '文法')}</span>` : ''}<span>${t('Solid = learned · line = today · dashed = level complete', '濃い色＝学習済み · 縦線＝今日 · 点線＝レベル完了')}</span></div>
+        <div class="tl-axis tl-marks"><span></span><div class="tl-glabels">${guideLabels}</div></div>
         <div class="tl">${rows}</div>
         <div class="tl-axis"><span></span><div class="tl-ticks">${ticks.join('')}</div></div>
         ${!gStages.length && gTracked.length ? `<h3 style="margin-top:18px"><i class="dot grammar"></i>${t('Grammar, one point at a time (no fixed dates)', '文法（日程を決めず、1項目ずつ）')}</h3>
@@ -569,6 +577,35 @@
     const steps = stages.map((s) => `<tr><td>${esc(s.st.title)}</td><td>${s.st.kind === 'kanji' ? t('Kanji', '漢字') : t('Vocab', '語彙')}</td><td class="num">${num(s.total)}</td><td class="num">${s.st.pace}</td><td class="num">${fmt(s.st.start)}${t(' – ', '〜')}${fmt(s.st.end)}</td></tr>`).join('');
     const table = `<table><thead><tr><th>${t('Stage', 'ステージ')}</th><th>${t('Type', '種類')}</th><th class="num">${t('Cards', 'カード数')}</th><th class="num">${t('New a day', '1日の新規')}</th><th class="num">${t('Planned', '予定期間')}</th></tr></thead><tbody>${steps}</tbody></table>`;
     const ANKI = '<a href="https://apps.ankiweb.net/">Anki</a>';
+    // Daily study numbers
+    const vp = paces('vocab'), vMain = vp.length ? +vp[0][0] : 0, vOther = vp.slice(1);
+    const gAvg = (l) => { const st = gStages.find((x) => x.level === l); return st ? Math.round(st.ls.reduce((n, L) => n + L.t, 0) / (st.end - st.start + 1)) : 0; };
+    const gSizes = gLessons.filter((L) => L.level === 'N5' || L.level === 'N4').map((L) => L.t), gSpans = gLessons.map((L) => L.span).filter(Boolean);
+    const gMin = Math.min(...gSizes), gMax = Math.max(...gSizes), gA = [gAvg('N5'), gAvg('N4')].filter(Boolean);
+    const gFirst = gStages.length ? gStages[0].with : '';
+    const daily = gLessons.length ? (JA ? `
+        <section class="card">
+          <h2>毎日の学習</h2>
+          <p>新しいカードは、1日にこれだけ取り入れます。漢字と語彙は交互に進めるので、新しいカードが出るのはどちらか一方だけです。</p>
+          <ul>
+            <li><b><i class="dot"></i>漢字：1日${kanjiPace}字。</b>漢字のブロックの期間中です。</li>
+            <li><b><i class="dot vocab"></i>語彙：1日${vMain}枚。</b>語彙のブロックの期間中です。単語としては${vMain / 2}語で、同じ単語に「読む」カードと「聞く」カードが1枚ずつあります。${vOther.length ? `${vOther.map(([p, ls]) => `${ls.join('・')}のデッキは今のところ1日${p}枚の予定です`).join('。')}。` : ''}</li>
+            <li><b><i class="dot grammar"></i>文法：1日の枚数は決めていません。</b>レッスン単位で進めます。1レッスンは最大4項目（N5・N4ではカード${gMin}〜${gMax}枚）で、その新しいカードを1日でまとめて見ます。次のレッスンまでは${Math.min(...gSpans)}〜${Math.max(...gSpans.filter((x) => x < 30))}日あけ、その間の文法は復習だけです。難しいレッスンほど長くあけます。平均すると、N5・N4では新しい文法カードが1日およそ${gA.length > 1 ? `${Math.min(...gA)}〜${Math.max(...gA)}` : gA[0]}枚になります。文法は最初の漢字ブロックが終わってから、${gFirst.split('・')[0]}と同時に始め、各レベルの文法は、その語彙デッキと次の漢字ブロックの期間に進めます。</li>
+            <li><b>復習。</b>新しいカードに加えて、その日に復習の時期が来た過去のカードをすべて復習します。枚数はAnkiが決め、進むにつれて増えていきます。</li>
+          </ul>
+          <p>レッスンのある日の流れ：まずレベルのページで各項目の解説と例文を読み、次にAnkiでそのレッスンのデッキを開いて、解説カードとアニメの文を見ます。</p>
+        </section>` : `
+        <section class="card">
+          <h2>Daily study</h2>
+          <p>This is how many new cards I take on each day. Kanji and vocabulary alternate, so only one of the two has new cards at any time.</p>
+          <ul>
+            <li><b><i class="dot"></i>Kanji: ${kanjiPace} new kanji a day</b>, while a kanji block is running.</li>
+            <li><b><i class="dot vocab"></i>Vocabulary: ${vMain} new cards a day</b>, while a vocabulary block is running. That is ${vMain / 2} new words: each word has one card for reading it and one for hearing it.${vOther.length ? ` ${vOther.map(([p, ls]) => `The ${list(ls)} decks are planned at ${p} cards a day for now`).join('. ')}.` : ''}</li>
+            <li><b><i class="dot grammar"></i>Grammar: no daily number.</b> Grammar comes in lessons. A lesson is up to four points (${gMin} to ${gMax} cards at N5 and N4), and I see all of its new cards in one day. The next lesson starts ${Math.min(...gSpans)} to ${Math.max(...gSpans.filter((x) => x < 30))} days later, and in between grammar is reviews only. Harder lessons get a longer gap. Averaged out, that is about ${gA.length > 1 ? `${Math.min(...gA)} to ${Math.max(...gA)}` : gA[0]} new grammar cards a day through N5 and N4. Grammar starts after the first kanji block, together with ${gFirst.split(' and ')[0]}, and each level's lessons run through its vocabulary deck and the kanji block after it.</li>
+            <li><b>Reviews.</b> On top of the new cards, every day has reviews of all older cards that have come due. Anki decides how many, and the number grows as I go.</li>
+          </ul>
+          <p>On a lesson day I read the lesson's points on the level page first (the explanation and examples), then open that lesson's deck in Anki for its explanation cards and anime lines.</p>
+        </section>`) : '';
 
     app.innerHTML = JA ? `
       <h1>このサイトのしくみ</h1>
@@ -614,6 +651,7 @@
             <li><b>タイムライン</b>は、毎日のペースどおりに進んだ場合の計画です。トップページには、直近1週間の実際のペースで今のステージがいつ終わるかも出ます。</li>
           </ul>
         </section>
+${daily}
       </div>` : `
       <h1>How it works</h1>
       <div class="prose">
@@ -658,6 +696,7 @@
             <li><b>The timeline</b> shows the plan at the daily pace. The front page also shows when the current stage would finish at my actual pace over the last week.</li>
           </ul>
         </section>
+${daily}
       </div>`;
   }
 
