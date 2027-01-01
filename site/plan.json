@@ -2,6 +2,17 @@
   "title": "Japanese study",
   "timezone": "Asia/Tokyo",
   "rollover_hour": 4,
+  "grammar": {
+    "title": "Grammar",
+    "decks": [
+      "Jlab's beginner course::Part 1: Listening comprehension",
+      "Dictionary of Intermediate Japanese Grammar"
+    ],
+    "tag_prefix": "gp::",
+    "practice_prefix": "gpv::",
+    "pace": 10,
+    "start": "2027-02-12"
+  },
   "stages": [
     {
       "id": "rtk01",

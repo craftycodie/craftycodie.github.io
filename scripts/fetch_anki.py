@@ -94,6 +94,23 @@ def main() -> int:
             if any(d.name == n or d.name.startswith(n + "::") for n in st.get("decks", [])):
                 stage_of_deck[d.id] = st["id"]
 
+    # Grammar: cards in the grammar deck, grouped by a "gp::<point id>" note tag.
+    gplan = plan.get("grammar") or {}
+    gdecks = {d.id for d in col.decks.all_names_and_ids()
+              if any(d.name == n or d.name.startswith(n + "::") for n in gplan.get("decks", []))}
+    prefix = gplan.get("tag_prefix", "gp::")
+    extra = gplan.get("practice_prefix", "gpv::")
+    gcards = {}  # cid -> (point id, type, counts towards the point?)
+    if gdecks:
+        for cid, did, odid, ctype, tags in col.db.all(
+                "select c.id, c.did, c.odid, c.type, n.tags from cards c join notes n on n.id = c.nid"):
+            if (odid or did) in gdecks:
+                tags = tags.split()
+                point = next((t[len(prefix):] for t in tags if t.startswith(prefix)), None)
+                practice = next((t[len(extra):] for t in tags if t.startswith(extra)), None)
+                if point or practice:
+                    gcards[cid] = (point or practice, ctype, bool(point))
+
     fields = {}  # mid -> (model name, {field name: index})
     for m in col.models.all():
         fields[m["id"]] = (m["name"], {f["name"]: i for i, f in enumerate(m["flds"])})
@@ -110,7 +127,7 @@ def main() -> int:
     plan_start = min(st["start"] for st in plan["stages"])
     heat = [[0.0] * 24 for _ in range(7)]  # minutes reviewing, by weekday (Mon=0) and hour
     for rid, cid, rtype, ivl, ms in col.db.all("select id, cid, type, ivl, time from revlog order by id"):
-        if cid not in cards:
+        if cid not in cards and cid not in gcards:
             continue
         if rtype == 4:
             if ivl == 0:
@@ -142,6 +159,27 @@ def main() -> int:
             learned = learned or prev[1]
             when = min(x for x in (when, prev[2]) if x) if (when or prev[2]) else None
         note_learned[nid] = (st, learned, when)
+
+    gpoints = {}
+    gdaily = defaultdict(int)
+    for cid, (point, ctype, counts) in gcards.items():
+        # t/l: cards that teach the point; c/cl: every card in its lesson
+        g = gpoints.setdefault(point, {"t": 0, "l": 0, "c": 0, "cl": 0, "s": None, "d": None})
+        g["c"] += 1
+        g["cl"] += ctype != 0
+        if not counts:
+            continue
+        g["t"] += 1
+        if ctype != 0:
+            g["l"] += 1
+            when = day(first[cid]) if cid in first else None
+            if when:
+                gdaily[when] += 1
+                g["s"] = min(g["s"], when) if g["s"] else when
+                g["d"] = max(g["d"], when) if g["d"] else when
+    for g in gpoints.values():
+        if g["l"] < g["t"]:
+            g["d"] = None  # only finished points have a finish date
 
     kind = {st["id"]: st for st in plan["stages"]}
     kanji, words = [], []
@@ -176,11 +214,12 @@ def main() -> int:
         "heat": [[round(v, 1) for v in row] for row in heat],
         "kanji": kanji,
         "words": words,
+        "grammar": {"points": dict(sorted(gpoints.items())), "daily": dict(sorted(gdaily.items()))},
     }
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     meta = Path(args.out).with_name("meta.json")
     meta.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source}) + "\n")
-    print(f"{source}: {len(kanji)} kanji, {len(words)} words, " +
+    print(f"{source}: {len(kanji)} kanji, {len(words)} words, {len(gpoints)} grammar points ({len(gcards)} cards), " +
           ", ".join(f"{k} {v['learned']}/{v['total']}" for k, v in stages.items()))
     return 0
 
