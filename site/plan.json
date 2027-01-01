@@ -4,16 +4,15 @@
   "rollover_hour": 4,
   "stages": [
     {
-      "id": "kanji-n5",
-      "title": "Kanji N5",
+      "id": "rtk01",
+      "title": "RTK Part 01",
       "kind": "kanji",
-      "level": "N5",
       "decks": [
-        "Kana and Kanji::JLPT Kanji::1. N5 Kanji"
+        "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 01"
       ],
       "pace": 20,
       "start": "2027-01-01",
-      "end": "2027-01-14"
+      "end": "2027-02-11"
     },
     {
       "id": "tango-n5",
@@ -24,20 +23,19 @@
         "JLPT Tango::JLPT Tango N5"
       ],
       "pace": 40,
-      "start": "2027-01-15",
-      "end": "2027-03-03"
+      "start": "2027-02-12",
+      "end": "2027-03-31"
     },
     {
-      "id": "kanji-n4",
-      "title": "Kanji N4",
+      "id": "rtk02",
+      "title": "RTK Part 02",
       "kind": "kanji",
-      "level": "N4",
       "decks": [
-        "Kana and Kanji::JLPT Kanji::2. N4 Kanji"
+        "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 02"
       ],
       "pace": 20,
-      "start": "2027-03-04",
-      "end": "2027-03-30"
+      "start": "2027-04-01",
+      "end": "2027-04-16"
     },
     {
       "id": "tango-n4",
@@ -48,20 +46,19 @@
         "JLPT Tango::JLPT Tango N4"
       ],
       "pace": 40,
-      "start": "2027-03-31",
-      "end": "2027-05-30"
+      "start": "2027-04-17",
+      "end": "2027-06-16"
     },
     {
-      "id": "kanji-n3",
-      "title": "Kanji N3",
+      "id": "rtk03",
+      "title": "RTK Part 03",
       "kind": "kanji",
-      "level": "N3",
       "decks": [
-        "Kana and Kanji::JLPT Kanji::3. N3 Kanji"
+        "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 03"
       ],
       "pace": 20,
-      "start": "2027-05-31",
-      "end": "2027-07-01"
+      "start": "2027-06-17",
+      "end": "2027-07-09"
     },
     {
       "id": "tango-n3",
@@ -72,21 +69,20 @@
         "Ankidrone Essentials V9::3. JLPT Tango N3"
       ],
       "pace": 20,
-      "start": "2027-07-02",
-      "end": "2027-10-12",
+      "start": "2027-07-10",
+      "end": "2027-10-20",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     },
     {
-      "id": "kanji-n2",
-      "title": "Kanji N2",
+      "id": "rtk04",
+      "title": "RTK Part 04",
       "kind": "kanji",
-      "level": "N2",
       "decks": [
-        "Kana and Kanji::JLPT Kanji::4. N2 Kanji"
+        "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 04"
       ],
       "pace": 20,
-      "start": "2027-10-13",
-      "end": "2027-10-28"
+      "start": "2027-10-21",
+      "end": "2027-11-12"
     },
     {
       "id": "tango-n2",
@@ -97,21 +93,20 @@
         "Ankidrone Essentials V9::4. JLPT Tango N2"
       ],
       "pace": 20,
-      "start": "2027-10-29",
-      "end": "2028-01-19",
+      "start": "2027-11-13",
+      "end": "2028-02-03",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     },
     {
-      "id": "kanji-n1",
-      "title": "Kanji N1",
+      "id": "rtk05",
+      "title": "RTK Part 05",
       "kind": "kanji",
-      "level": "N1",
       "decks": [
-        "Kana and Kanji::JLPT Kanji::5. N1 Kanji"
+        "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 05"
       ],
       "pace": 20,
-      "start": "2028-01-20",
-      "end": "2028-02-26"
+      "start": "2028-02-04",
+      "end": "2028-02-27"
     },
     {
       "id": "tango-n1",
@@ -122,8 +117,8 @@
         "Ankidrone Essentials V9::5. JLPT Tango N1"
       ],
       "pace": 20,
-      "start": "2028-02-27",
-      "end": "2028-06-07",
+      "start": "2028-02-28",
+      "end": "2028-06-08",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     }
   ]

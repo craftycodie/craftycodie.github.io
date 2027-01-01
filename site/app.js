@@ -98,15 +98,33 @@
     const kanjiByChar = Object.fromEntries(anki.kanji.map((k) => [k.k, k]));
   const meter = (frac, cls) => `<div class="meter ${cls || ''}"><i style="width:${(Math.min(1, frac) * 100).toFixed(1)}%"></i></div>`;
 
+  const stageById = Object.fromEntries(plan.stages.map((s) => [s.id, s]));
+  const KANJI_RE = /[\u3400-\u9fff]/g;
+  // Bonus kanji for a level: used by that level's vocab deck, but not on its
+  // exam list and not already shown on a lower level's page.
+  const bonusByLevel = {};
+  {
+    const seen = new Set();
+    for (const l of LEVELS) {
+      const list = new Set(jlpt[l] || '');
+      const ids = plan.stages.filter((s) => s.kind === 'vocab' && s.level === l).map((s) => s.id);
+      const used = new Set();
+      for (const w of anki.words) if (ids.includes(w.s)) for (const c of w.w.match(KANJI_RE) || []) used.add(c);
+      bonusByLevel[l] = [...used].filter((c) => !list.has(c) && !seen.has(c)).sort();
+      for (const c of list) seen.add(c);
+      for (const c of used) seen.add(c);
+    }
+  }
   function levelStats(l) {
-    const kid = plan.stages.filter((s) => s.kind === 'kanji' && s.level === l).map((s) => s.id);
-    const chars = anki.kanji.filter((k) => kid.includes(k.s)).map((k) => k.k);
+    const chars = [...(jlpt[l] || '')];
     const ids = plan.stages.filter((s) => s.kind === 'vocab' && s.level === l).map((s) => s.id);
     const words = anki.words.filter((w) => ids.includes(w.s));
     const est = plan.stages.filter((s) => ids.includes(s.id)).reduce((n, s) => n + (s.estimate_words || 0), 0);
+    const isLearned = (c) => kanjiByChar[c] && kanjiByChar[c].l;
     return {
-      chars, words, ids,
-      kLearned: chars.filter((c) => kanjiByChar[c] && kanjiByChar[c].l).length,
+      chars, words, ids, bonus: bonusByLevel[l],
+      kLearned: chars.filter(isLearned).length,
+      bLearned: bonusByLevel[l].filter(isLearned).length,
       wLearned: words.filter((w) => w.l).length,
       wTotal: words.length || est,
     };
@@ -233,7 +251,7 @@
 
       <section class="card">
         <h2>Timeline</h2>
-        <div class="legend"><span><i class="dot"></i>Kanji</span><span><i class="dot vocab"></i>Vocab (Tango)</span><span>Solid = learned · line = today</span></div>
+        <div class="legend"><span><i class="dot"></i>Kanji (RTK)</span><span><i class="dot vocab"></i>Vocab (Tango)</span><span>Solid = learned · line = today</span></div>
         <div class="tl">${rows}</div>
         <div class="tl-axis"><span></span><div class="tl-ticks">${ticks.join('')}</div></div>
       </section>
@@ -253,26 +271,37 @@
     const l = LEVELS.includes(level) ? level : 'N5';
     const s = levelStats(l);
     document.title = `${l} · Japanese study`;
-    const onList = new Set(jlpt[l] || '');
-    const listed = s.chars.filter((c) => onList.has(c)).length;
-    const tiles = s.chars.map((c) => {
+    const tile = (c) => {
       const k = kanjiByChar[c];
-      const where = onList.has(c) ? `on the ${l} exam list` : 'needed for vocab or as a component';
+      if (!k) return `<span class="k off" lang="ja" tabindex="0" data-tip="Not in the plan (no card in RTK Parts 01–05)">${c}</span>`;
+      const where = stageById[k.s].title;
       return k.l
         ? `<span class="k learned" lang="ja" tabindex="0" data-tip="${esc(`${k.kw} · learned ${k.d ? fmt(k.d) : 'earlier'} · ${where}`)}">${c}</span>`
         : `<span class="k" lang="ja" tabindex="0" data-tip="${esc(`${k.kw} · not learned yet · ${where}`)}">${c}</span>`;
-    }).join('');
+    };
+    const legend = (chars) => {
+      const off = chars.filter((c) => !kanjiByChar[c]).length;
+      return `<div class="legend" style="margin-bottom:10px"><span><span class="k learned" style="width:18px;height:18px;display:inline-block;vertical-align:-4px"></span> learned</span><span>outlined = not yet</span>${off ? `<span>dashed = not in the plan (${off})</span>` : ''}</div>`;
+    };
     const stage = plan.stages.find((x) => s.ids.includes(x.id));
     const words = s.words.slice().sort((a, b) => (b.l - a.l) || (a.d && b.d ? b.d.localeCompare(a.d) : 0));
 
     app.innerHTML = `
       <h1>JLPT ${l}</h1>
       <section class="card">
-        <h2>Kanji</h2>
+        <h2>JLPT ${l} kanji</h2>
+        <p class="muted small" style="margin-top:-6px">The kanji on the ${l} exam list.</p>
         <div class="meter-row" style="margin:0 0 12px"><span>Learned</span>${meter(s.chars.length ? s.kLearned / s.chars.length : 0)}<span class="num">${num(s.kLearned)} / ${num(s.chars.length)}</span></div>
-        <div class="legend" style="margin-bottom:10px"><span><span class="k learned" style="width:18px;height:18px;display:inline-block;vertical-align:-4px"></span> learned</span><span>outlined = not yet</span><span>${num(listed)} of these are on the ${l} exam list; the rest are needed for ${l} vocab or as components</span></div>
-        <div class="kgrid">${tiles}</div>
+        ${legend(s.chars)}
+        <div class="kgrid">${s.chars.map(tile).join('')}</div>
       </section>
+      ${s.bonus.length ? `<section class="card">
+        <h2>Bonus kanji</h2>
+        <p class="muted small" style="margin-top:-6px">Not on the ${l} exam list, but used by the ${l} vocab deck.</p>
+        <div class="meter-row" style="margin:0 0 12px"><span>Learned</span>${meter(s.bLearned / s.bonus.length)}<span class="num">${num(s.bLearned)} / ${num(s.bonus.length)}</span></div>
+        ${legend(s.bonus)}
+        <div class="kgrid">${s.bonus.map(tile).join('')}</div>
+      </section>` : ''}
       <section class="card">
         <h2>Vocab</h2>
         <div class="meter-row" style="margin:0 0 12px"><span>Learned</span>${meter(s.wTotal ? s.wLearned / s.wTotal : 0, 'vocab')}<span class="num">${num(s.wLearned)} / ${num(s.wTotal)}</span></div>
