@@ -11,11 +11,25 @@
     "practice_prefix": "gpv::",
     "lesson_prefix": "lesson::",
     "alongside": {
-      "N5": "tango-n5",
-      "N4": "tango-n4",
-      "N3": "tango-n3",
-      "N2": "tango-n2",
-      "N1": "tango-n1"
+      "N5": [
+        "tango-n5",
+        "rtk02"
+      ],
+      "N4": [
+        "tango-n4",
+        "rtk03"
+      ],
+      "N3": [
+        "tango-n3",
+        "rtk04"
+      ],
+      "N2": [
+        "tango-n2",
+        "rtk05"
+      ],
+      "N1": [
+        "tango-n1"
+      ]
     }
   },
   "stages": [

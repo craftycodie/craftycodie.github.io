@@ -182,11 +182,13 @@
   };
   // Lessons: the curriculum. Each lesson is one deck in Anki, planned at so many lessons a day.
   const gById = Object.fromEntries(gpts.map((p) => [p.id, p]));
-  const gWith = (plan.grammar && plan.grammar.alongside) || {};
+  // For each level, the stages its lessons run through (the vocab deck, then the kanji block after it).
+  const gWith = Object.fromEntries(Object.entries((plan.grammar && plan.grammar.alongside) || {}).map(([l, v]) => [l, [].concat(v)]));
   const gSpan = {};
   for (const l of LEVELS) {
-    const st = plan.stages.find((x) => x.id === gWith[l]);
-    if (!st) continue;
+    const sts = (gWith[l] || []).map((id) => plan.stages.find((x) => x.id === id)).filter(Boolean);
+    if (!sts.length) continue;
+    const st = { start: sts[0].start, end: sts[sts.length - 1].end, title: sts.map((x) => x.title).join(t(' and ', '・')) };
     // Each lesson gets whole days in proportion to its weight (harder lessons get longer), at least one.
     const ls = (gram.lessons || []).filter((L) => L.level === l), days = dnum(st.end) - dnum(st.start) + 1;
     const tot = ls.reduce((n, L) => n + (L.w || 1), 0) || 1;
@@ -342,8 +344,8 @@
     return `<section class="card" id="grammar">
         <h2>${t('Grammar', '文法')}${st ? `<span class="h2-sub">${t(`${ls.length} lessons`, `${ls.length}レッスン`)} · ${fmt(dstr(st.start))}${t(' – ', '〜')}${fmt(dstr(st.end))}</span>` : ''}</h2>
         <p class="muted small" style="margin-top:-6px;max-width:72ch">${t(
-          `Each lesson is one sitting of up to ${dict ? 'five' : 'four'} points${st ? `, spread through the ${st.with} deck` : ''}. In Anki a lesson is one deck: the explanation cards${dict ? '' : ' and up to six anime lines from the JLAB deck for each point'}. A point counts as learned once all its cards have been reviewed. Open a point for an explanation and examples.`,
-          `1レッスンは1回分で、最大${dict ? 5 : 4}項目です${st ? `（${st.with}デッキと並行）` : ''}。Ankiでは1レッスンが1デッキで、解説カード${dict ? '' : 'と、各項目につきJLABデッキのアニメの文が最大6つ'}入っています。カードをすべて復習すると「学習済み」になります。項目を開くと解説と例文が出ます。`)}</p>
+          `Each lesson is one sitting of up to ${dict ? 'five' : 'four'} points${st ? `, spread through ${st.with}` : ''}. In Anki a lesson is one deck: the explanation cards${dict ? '' : ' and up to six anime lines from the JLAB deck for each point'}. A point counts as learned once all its cards have been reviewed. Open a point for an explanation and examples.`,
+          `1レッスンは1回分で、最大${dict ? 5 : 4}項目です${st ? `（${st.with}と並行）` : ''}。Ankiでは1レッスンが1デッキで、解説カード${dict ? '' : 'と、各項目につきJLABデッキのアニメの文が最大6つ'}入っています。カードをすべて復習すると「学習済み」になります。項目を開くと解説と例文が出ます。`)}</p>
         ${ls.length ? `<div class="meter-row" style="margin:0 0 6px"><span>${t('Lessons', 'レッスン')}</span>${meter(ls.reduce((n, L) => n + L.l, 0) / Math.max(1, ls.reduce((n, L) => n + L.t, 0)), 'grammar')}<span class="num">${num(ls.filter((L) => L.state === 'done').length)} / ${num(ls.length)}</span></div>
         <div class="meter-row" style="margin:0 0 12px"><span>${t('Points', '項目')}</span>${meter(g.tracked.length ? g.done / g.tracked.length : 0, 'grammar')}<span class="num">${num(g.done)} / ${num(g.tracked.length)}</span></div>`
           : `<p class="muted small">${t('No practice cards at this level yet; these points are for reference.', 'このレベルの練習カードはまだありません。以下は参考用です。')}</p>`}
@@ -405,8 +407,8 @@
           <span class="tl-bar ${s.st.kind === 'vocab' ? 'vocab' : ''}" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.frac * 100).toFixed(1)}%"></i></span>
           ${todayLine}
         </div>
-      </div>` + gStages.filter((g) => gWith[g.level] === s.st.id).map(gRow).join('')).join('')
-      + gStages.filter((g) => !stages.some((s) => s.st.id === gWith[g.level])).map(gRow).join('');
+      </div>` + gStages.filter((g) => gWith[g.level][0] === s.st.id).map(gRow).join('')).join('')
+      + gStages.filter((g) => !stages.some((s) => s.st.id === gWith[g.level][0])).map(gRow).join('');
 
     // recently learned
     const recentK = anki.kanji.filter((k) => k.l && k.d && dnum(k.d) > today - 7);
@@ -578,7 +580,7 @@
           <p>ここにあるものはすべて${ANKI}で学習しています。Ankiは、忘れそうになる直前にカードをもう一度出してくれる暗記カードアプリです。漢字と語彙のデッキを交互に進め、文法を並行して学習しています。</p>
           <p><b><i class="dot"></i>漢字。</b>『Remembering the Kanji』という本の方法で覚えています。漢字ごとに英語のキーワードと、部品を組み合わせた短い物語を作るので、複雑な字も、すでに知っている部品の組み合わせになります。デッキは実際の日本語での使用頻度順に並んでいて、どの漢字も、その部品になる漢字より後に出てきます。新しい漢字は1日${kanjiPace}字、全部で${num(kanjiTotal)}字です。</p>
           <p><b><i class="dot vocab"></i>語彙。</b>単語は「JLPT Tango」デッキで覚えます。日本語能力試験（JLPT）のN5（最もやさしい）からN1（最も難しい）まで、レベルごとに1つあります。ほとんどの単語に例文と音声が付いています。新しいカード：${vocabPace}。</p>
-          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。決まった枚数ではなくレッスン単位で進めます。1レッスンは1回で終えられる量（最大4〜5項目）で、同じレベルの語彙デッキの期間に割り振っています。難しいレッスンの後は次のレッスンまでの日数を長くしています（全${gLessons.length}レッスン）。各項目の解説は、それぞれのレベルのページ（<a href="level.html?level=N5#grammar">N5</a>など）にあります。</p>
+          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。決まった枚数ではなくレッスン単位で進めます。1レッスンは1回で終えられる量（最大4〜5項目）で、同じレベルの語彙デッキと、その次の漢字デッキの期間に割り振っています。難しいレッスンの後は次のレッスンまでの日数を長くしています（全${gLessons.length}レッスン）。各項目の解説は、それぞれのレベルのページ（<a href="level.html?level=N5#grammar">N5</a>など）にあります。</p>
           <p>漢字と語彙は交互に進めます。まず漢字をひとまとまり、次にその漢字を使うレベルの語彙です。新しいカードに加えて、毎日これまでのカードの復習があり、時間の大半は復習にかかります。</p>
           ${table}
           <p class="muted small">毎日のペースを守れば、計画は${fmt(last.st.end)}に終わります。</p>
@@ -622,7 +624,7 @@
           <p>Everything here is studied in ${ANKI}, a flashcard app that shows each card again just before I would forget it. I work through kanji and vocabulary decks one after the other, with grammar alongside.</p>
           <p><b><i class="dot"></i>Kanji.</b> I learn kanji with the method from the book <i>Remembering the Kanji</i>. Each kanji gets an English keyword and a short story built from its parts, so a complicated character becomes a few pieces I already know. My decks are ordered by how often each kanji turns up in real Japanese, and every kanji comes after the parts it is made of. I learn ${kanjiPace} new kanji a day, ${num(kanjiTotal)} in all.</p>
           <p><b><i class="dot vocab"></i>Vocabulary.</b> Words come from the JLPT Tango decks, one for each level of the Japanese Language Proficiency Test, from N5 (easiest) to N1 (hardest). Most words come with an example sentence and audio. New cards: ${vocabPace}.</p>
-          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. I take it as lessons, not a fixed number of cards: each lesson is up to four or five points, introduced in one sitting, and a level's lessons are spread through the vocabulary deck of the same level, with more days before the next lesson after a hard one (the te-form gets the most) (${gLessons.length} lessons in all). Each level page (<a href="level.html?level=N5#grammar">N5</a>, for example) explains its points.</p>
+          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. I take it as lessons, not a fixed number of cards: each lesson is up to four or five points, introduced in one sitting, and a level's lessons are spread through the vocabulary deck of the same level and the kanji block after it, with more days before the next lesson after a hard one (the te-form gets the most) (${gLessons.length} lessons in all). Each level page (<a href="level.html?level=N5#grammar">N5</a>, for example) explains its points.</p>
           <p>Kanji and vocabulary alternate: a block of kanji first, then the vocabulary level that uses them. On top of the new cards, each day has reviews of older ones, and those take most of the time.</p>
           ${table}
           <p class="muted small">If I keep to the daily pace, the plan finishes on ${fmt(last.st.end)}.</p>
