@@ -155,7 +155,13 @@
     const words = anki.words.filter((w) => ids.includes(w.s));
     const est = plan.stages.filter((s) => ids.includes(s.id)).reduce((n, s) => n + (s.estimate_words || 0), 0);
     const isLearned = (c) => kanjiByChar[c] && kanjiByChar[c].l;
+    // Extra kanji: the rest of the RTK part studied just before this level's vocab deck.
+    const vi = plan.stages.findIndex((s) => s.kind === 'vocab' && s.level === l);
+    const part = plan.stages.slice(0, Math.max(0, vi)).reverse().find((s) => s.kind === 'kanji');
+    const shown = new Set(chars.concat(bonusByLevel[l]));
+    const extra = part ? anki.kanji.filter((k) => k.s === part.id && !shown.has(k.k)).map((k) => k.k) : [];
     return {
+      extra, part, xLearned: extra.filter(isLearned).length,
       chars, words, ids, bonus: bonusByLevel[l],
       kLearned: chars.filter(isLearned).length,
       bLearned: bonusByLevel[l].filter(isLearned).length,
@@ -537,6 +543,13 @@
         <div class="meter-row" style="margin:0 0 12px"><span>${t('Learned', '学習済み')}</span>${meter(s.bLearned / s.bonus.length)}<span class="num">${num(s.bLearned)} / ${num(s.bonus.length)}</span></div>
         ${legend(s.bonus)}
         <div class="kgrid">${s.bonus.map(tile).join('')}</div>
+      </section>` : ''}
+      ${s.extra.length ? `<section class="card">
+        <h2>${t('Extra kanji study', 'その他の漢字')}</h2>
+        <p class="muted small" style="margin-top:-6px;max-width:72ch">${t(`The rest of ${s.part.title}. These are not needed for ${l}: they are kanji from higher levels that I learn early because they are common, and parts that other kanji are built from.`, `${s.part.title}の残りの漢字です。${l}には必要ありませんが、よく使われるので早めに覚える上のレベルの漢字や、ほかの漢字の部品になる字です。`)}</p>
+        <div class="meter-row" style="margin:0 0 12px"><span>${t('Learned', '学習済み')}</span>${meter(s.xLearned / s.extra.length)}<span class="num">${num(s.xLearned)} / ${num(s.extra.length)}</span></div>
+        ${legend(s.extra)}
+        <div class="kgrid">${s.extra.map(tile).join('')}</div>
       </section>` : ''}
       ${gSection(l)}
       <section class="card">
