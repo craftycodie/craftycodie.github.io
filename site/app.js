@@ -381,6 +381,15 @@
       }
     }
     const todayLine = today >= t0 && today < t1 ? `<span class="tl-today" style="left:${pos(today + 0.5).toFixed(2)}%"></span>` : '';
+    const gRow = (s) => `
+      <div class="tl-row">
+        <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.done)} / ${num(s.ls.length)} ${t('lessons', 'レッスン')}</span></div>
+        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}, alongside ${s.with}, a lesson about every ${Math.max(1, Math.round(s.every))} days. ${s.done} of ${s.ls.length} lessons finished (${Math.round(s.frac * 100)}% of the cards).`,
+          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}、${s.with}と並行、約${Math.max(1, Math.round(s.every))}日に1レッスン。${s.ls.length}レッスン中${s.done}レッスン完了（カードの${Math.round(s.frac * 100)}%）。`))}">
+          <span class="tl-bar grammar" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.frac * 100).toFixed(1)}%"></i></span>
+          ${todayLine}
+        </div>
+      </div>`;
     const rows = stages.map((s) => `
       <div class="tl-row">
         <div class="tl-label">${esc(s.st.title)}<span class="num">${num(s.learned)} / ${num(s.total)}</span></div>
@@ -389,15 +398,8 @@
           <span class="tl-bar ${s.st.kind === 'vocab' ? 'vocab' : ''}" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.frac * 100).toFixed(1)}%"></i></span>
           ${todayLine}
         </div>
-      </div>`).join('') + gStages.map((s) => `
-      <div class="tl-row">
-        <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.done)} / ${num(s.ls.length)} ${t('lessons', 'レッスン')}</span></div>
-        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}, alongside ${s.with}, a lesson about every ${Math.max(1, Math.round(s.every))} days. ${s.done} of ${s.ls.length} lessons finished (${Math.round(s.frac * 100)}% of the cards).`,
-          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}、${s.with}と並行、約${Math.max(1, Math.round(s.every))}日に1レッスン。${s.ls.length}レッスン中${s.done}レッスン完了（カードの${Math.round(s.frac * 100)}%）。`))}">
-          <span class="tl-bar grammar" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.frac * 100).toFixed(1)}%"></i></span>
-          ${todayLine}
-        </div>
-      </div>`).join('');
+      </div>` + gStages.filter((g) => gWith[g.level] === s.st.id).map(gRow).join('')).join('')
+      + gStages.filter((g) => !stages.some((s) => s.st.id === gWith[g.level])).map(gRow).join('');
 
     // recently learned
     const recentK = anki.kanji.filter((k) => k.l && k.d && dnum(k.d) > today - 7);
