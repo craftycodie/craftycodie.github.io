@@ -78,7 +78,7 @@
   document.title = page === 'grammar' ? `${t('Grammar', '文法')} · ${SITE}` : page === 'log' ? `${t('Log', '記録')} · ${SITE}` : page === 'how' ? `${t('How it works', 'しくみ')} · ${SITE}` : SITE;
   $('#nav').innerHTML = [['index.html', t('Overview', '概要'), page === 'index']]
     .concat(LEVELS.map((l) => [`level.html?level=${l}`, l, page === 'level' && level === l]))
-    .concat([['grammar.html', t('Grammar', '文法'), page === 'grammar'], ['log.html', t('Log', '記録'), page === 'log'], ['how.html', t('How it works', 'しくみ'), page === 'how']])
+    .concat([['log.html', t('Log', '記録'), page === 'log'], ['how.html', t('How it works', 'しくみ'), page === 'how']])
     .map(([h, t, on]) => `<a href="${h}"${on ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('');
   if (meta && meta.generated) {
     const when = new Date(meta.generated).toLocaleString(LOC,
@@ -182,17 +182,23 @@
   };
   // Lessons: the curriculum. Each lesson is one deck in Anki, planned at so many lessons a day.
   const gById = Object.fromEntries(gpts.map((p) => [p.id, p]));
-  const g0 = plan.grammar && plan.grammar.start ? dnum(plan.grammar.start) : null;
-  const lpd = (plan.grammar && plan.grammar.lessons_per_day) || 1;
-  const gLessons = (gram.lessons || []).map((L, i) => {
+  const gWith = (plan.grammar && plan.grammar.alongside) || {};
+  const gSpan = {};
+  for (const l of LEVELS) {
+    const st = plan.stages.find((x) => x.id === gWith[l]);
+    if (st) gSpan[l] = { st, a: dnum(st.start), days: dnum(st.end) - dnum(st.start) + 1, n: (gram.lessons || []).filter((L) => L.level === l).length, i: 0 };
+  }
+  const gLessons = (gram.lessons || []).map((L) => {
     const a = (GA.lessons || {})[L.n] || {};
     const tt = a.t || L.cards || 0, l = a.l || 0;
     const o = Object.assign({}, L, { num: +L.n, t: tt, l, d: a.d || null, state: tt && l >= tt ? 'done' : l ? 'started' : 'new',
       pts: L.points.map((id, k) => ({ p: gById[id], part: L.parts[k] })).filter((x) => x.p) });
-    if (g0 !== null) o.day = g0 + Math.floor(i / lpd);
+    const sp = gSpan[L.level];
+    if (sp) o.day = sp.a + Math.floor(sp.i++ * sp.days / sp.n);
     for (const x of o.pts) { if (!x.p.lesson) x.p.lesson = o; x.p.pe = o.day; }
     return o;
   });
+  const g0 = gLessons.length && gLessons[0].day !== undefined ? gLessons[0].day : null;
   const gLessonsDone = gLessons.filter((L) => L.state === 'done');
   const gNow = gLessons.find((L) => L.state !== 'done') || null;
   const lessonName = (L) => t(`Lesson ${L.num}`, `レッスン${L.num}`);
@@ -201,18 +207,18 @@
   if (g0 !== null && gLessons.length) {
     for (const l of LEVELS) {
       const ls = gLessons.filter((L) => L.level === l);
-      if (!ls.length) continue;
+      if (!ls.length || !gSpan[l]) continue;
       const ct = ls.reduce((n, L) => n + L.t, 0), cl = ls.reduce((n, L) => n + L.l, 0);
-      gStages.push({ level: l, start: ls[0].day, end: ls[ls.length - 1].day, ls, done: ls.filter((L) => L.state === 'done').length, frac: ct ? cl / ct : 0 });
+      gStages.push({ level: l, start: gSpan[l].a, end: gSpan[l].a + gSpan[l].days - 1, with: gSpan[l].st.title, every: gSpan[l].days / ls.length, ls, done: ls.filter((L) => L.state === 'done').length, frac: ct ? cl / ct : 0 });
     }
     const due = gLessons.filter((L) => L.day < today).length, dueTonight = gLessons.filter((L) => L.day <= today).length, done = gLessonsDone.length;
-    gStatus = done >= gLessons.length ? t('Finished', '完了') : today < g0 ? t('Starts ' + fmt(plan.grammar.start), fmt(plan.grammar.start) + '開始')
+    gStatus = done >= gLessons.length ? t('Finished', '完了') : today < g0 ? t('Starts ' + fmt(dstr(g0)), fmt(dstr(g0)) + '開始')
       : done < due ? t(`${due - done} ${due - done === 1 ? 'lesson' : 'lessons'} behind plan`, `計画より${due - done}レッスン遅れ`)
       : done > dueTonight ? t(`${done - dueTonight} ${done - dueTonight === 1 ? 'lesson' : 'lessons'} ahead of plan`, `計画より${done - dueTonight}レッスン先行`)
       : t('On plan', '計画どおり');
   }
   const gStateLabel = { done: t('learned', '学習済み'), started: t('in progress', '学習中'), new: t('not started', '未学習'), ref: t('reference only', '参考のみ') };
-  const gLink = (p) => `<a class="chip gchip ${p.state}" href="grammar.html#gp-${p.id}" data-tip="${esc(`${p.title} · ${p.t ? `${p.l} / ${p.t} ${t('cards', '枚')} · ` : ''}${gStateLabel[p.state]}`)}"><b lang="ja">${esc(p.form)}</b></a>`;
+  const gLink = (p) => `<a class="chip gchip ${p.state}" href="level.html?level=${p.level}#gp-${p.id}" data-tip="${esc(`${p.title} · ${p.t ? `${p.l} / ${p.t} ${t('cards', '枚')} · ` : ''}${gStateLabel[p.state]}`)}"><b lang="ja">${esc(p.form)}</b></a>`;
 
   // ---- log maths ----
   const sessions = log.sessions || [];
@@ -298,10 +304,65 @@
     ${s.notes ? `<span class="n">${esc(s.notes)}</span>` : ''}</div>`;
 
   // ======================= pages =======================
+  const gSection = (l) => {
+    const g = gLevel(l);
+    if (!g.all.length) return '';
+    const refs = g.all.filter((p) => !p.t).length;
+    const point = (p) => `<details class="gp ${p.state}" id="gp-${p.id}">
+        <summary><span class="gp-mark" aria-hidden="true"></span><span class="gp-form" lang="ja">${esc(p.form)}</span><span class="gp-title">${esc(p.title)}</span>
+          <span class="gp-stat">${p.t ? `${p.l} / ${p.t}` : ''} <small>${gStateLabel[p.state]}</small></span></summary>
+        <div class="gp-body">
+          <p>${esc(p.sum)}</p>
+          ${p.ex.length ? `<ul class="gp-ex">${p.ex.map((e) => `<li><span lang="ja">${e.j}</span><small>${esc(e.e)}</small></li>`).join('')}</ul>` : ''}
+          ${p.tk.length ? `<blockquote><b>Tae Kim:</b> ${p.tk.map(esc).join(' ')}</blockquote>` : ''}
+          <p class="muted small">${[
+            p.t ? t(`${p.l} of ${p.t} cards reviewed${p.c > p.t ? `, plus ${p.c - p.t} practice cards in the same lesson` : ''}`, `カード${p.t}枚中${p.l}枚を復習済み${p.c > p.t ? `（同じレッスンの練習カード${p.c - p.t}枚）` : ''}`)
+              : t('No practice cards for this point, so it is not tracked', '練習カードがないため、記録の対象外です'),
+            p.lesson && `<a href="#lesson-${p.lesson.n}">${lessonName(p.lesson)}</a>`,
+            p.s && t(`started ${fmt(p.s)}`, `${fmt(p.s)}開始`), p.d && t(`learned ${fmt(p.d)}`, `${fmt(p.d)}に学習`),
+          ].filter(Boolean).join(' · ')}${p.url ? ` · <a href="${esc(p.url)}">${t("Full section in Tae Kim's guide", 'Tae Kimのガイドで読む')}</a>` : ''}</p>
+        </div>
+      </details>`;
+    const lesson = (L) => `<div class="gl ${L.state}" id="lesson-${L.n}">
+        <h3 class="gl-h"><span class="gl-n">${lessonName(L)}</span><span class="gl-t" lang="ja">${esc(L.title)}</span>
+          <span class="gl-stat">${[L.state === 'done' && L.d ? t(`finished ${fmt(L.d)}`, `${fmt(L.d)}完了`) : L.day !== undefined && fmt(dstr(L.day), { year: undefined }), `${L.l} / ${L.t} ${t('cards', '枚')}`].filter(Boolean).join(' · ')}</span></h3>
+        ${L.pts.map((x) => x.part[0] === 1 ? point(x.p)
+          : `<a class="gp-cont" href="#gp-${x.p.id}"><b lang="ja">${esc(x.p.form)}</b> ${esc(x.p.title)} <small>${t(`more practice, part ${x.part[0]} of ${x.part[1]}`, `練習の続き（${x.part[1]}回中${x.part[0]}回目）`)}</small></a>`).join('')}
+      </div>`;
+    const st = gStages.find((x) => x.level === l);
+    const ls = gLessons.filter((L) => L.level === l), loose = g.all.filter((p) => !p.lesson);
+    const dict = ls.some((L) => L.pts.some((x) => x.p.id.startsWith('dij-')));
+    return `<section class="card" id="grammar">
+        <h2>${t('Grammar', '文法')}${st ? `<span class="h2-sub">${t(`${ls.length} lessons`, `${ls.length}レッスン`)} · ${fmt(dstr(st.start))}${t(' – ', '〜')}${fmt(dstr(st.end))}</span>` : ''}</h2>
+        <p class="muted small" style="margin-top:-6px;max-width:72ch">${t(
+          `Each lesson is one sitting of up to ${dict ? 'five' : 'four'} points${st ? `, spread through the ${st.with} deck` : ''}. In Anki a lesson is one deck: the explanation cards${dict ? '' : ' and up to six anime lines from the JLAB deck for each point'}. A point counts as learned once all its cards have been reviewed. Open a point for an explanation and examples.`,
+          `1レッスンは1回分で、最大${dict ? 5 : 4}項目です${st ? `（${st.with}デッキと並行）` : ''}。Ankiでは1レッスンが1デッキで、解説カード${dict ? '' : 'と、各項目につきJLABデッキのアニメの文が最大6つ'}入っています。カードをすべて復習すると「学習済み」になります。項目を開くと解説と例文が出ます。`)}</p>
+        ${ls.length ? `<div class="meter-row" style="margin:0 0 6px"><span>${t('Lessons', 'レッスン')}</span>${meter(ls.reduce((n, L) => n + L.l, 0) / Math.max(1, ls.reduce((n, L) => n + L.t, 0)), 'grammar')}<span class="num">${num(ls.filter((L) => L.state === 'done').length)} / ${num(ls.length)}</span></div>
+        <div class="meter-row" style="margin:0 0 12px"><span>${t('Points', '項目')}</span>${meter(g.tracked.length ? g.done / g.tracked.length : 0, 'grammar')}<span class="num">${num(g.done)} / ${num(g.tracked.length)}</span></div>`
+          : `<p class="muted small">${t('No practice cards at this level yet; these points are for reference.', 'このレベルの練習カードはまだありません。以下は参考用です。')}</p>`}
+        ${ls.map(lesson).join('')}
+        ${loose.length ? `<div class="gl"><h3 class="gl-h"><span class="gl-n">${t('Not in a lesson', 'レッスン外')}</span><span class="gl-stat">${t('no cards, reference only', 'カードなし・参考用')}</span></h3>${loose.map(point).join('')}</div>` : ''}
+        <p class="muted small" style="max-width:72ch;margin:16px 0 0">${t(
+          `Example sentences and quoted explanations are from Tae Kim's <a href="https://guidetojapanese.org/learn/grammar">A Guide to Japanese Grammar</a>, used under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/">CC BY-NC-SA 3.0</a>, and this section is shared under the same licence. The short summaries and the JLPT levels are my own, and the levels are a judgement, since there is no official list.${dict ? ' Points without a quoted explanation come from A Dictionary of Intermediate Japanese Grammar, with a page reference only.' : ''}`,
+          `例文と引用した解説はTae Kimの<a href="https://guidetojapanese.org/learn/grammar">A Guide to Japanese Grammar</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/">CC BY-NC-SA 3.0</a>）からのもので、この部分も同じライセンスで公開しています。短い要約とJLPTレベルの分類は私自身によるものです。公式のリストはないため、レベルは目安です。${dict ? '引用のない項目は『A Dictionary of Intermediate Japanese Grammar』のもので、ページ番号のみ示しています。' : ''}`)}</p>
+      </section>`;
+  };
+  const openHash = () => {
+    const el = location.hash && document.getElementById(location.hash.slice(1));
+    if (!el) return;
+    if (el.tagName === 'DETAILS') el.open = true;
+    el.scrollIntoView();
+  };
+
   if (page === 'index') renderIndex();
   else if (page === 'level') renderLevel();
   else if (page === 'how') renderHow();
-  else if (page === 'grammar') renderGrammar();
+  else if (page === 'grammar') {
+    // The grammar listing now lives on the level pages; send old links there.
+    const h = location.hash.slice(1), o = h.startsWith('gp-') ? gById[h.slice(3)] : h.startsWith('lesson-') ? gLessons.find((L) => L.n === h.slice(7)) : null;
+    const lv = o ? o.level : LEVELS.includes(h.slice(3)) ? h.slice(3) : gNow ? gNow.level : 'N5';
+    location.replace(`level.html?level=${lv}#${o ? h : 'grammar'}`);
+  }
   else renderLog();
 
   function renderIndex() {
@@ -331,8 +392,8 @@
       </div>`).join('') + gStages.map((s) => `
       <div class="tl-row">
         <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.done)} / ${num(s.ls.length)} ${t('lessons', 'レッスン')}</span></div>
-        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}, ${lpd === 1 ? 'one lesson' : lpd + ' lessons'} a day. ${s.done} of ${s.ls.length} lessons finished (${Math.round(s.frac * 100)}% of the cards).`,
-          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}、1日${lpd}レッスン。${s.ls.length}レッスン中${s.done}レッスン完了（カードの${Math.round(s.frac * 100)}%）。`))}">
+        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}, alongside ${s.with}, a lesson about every ${Math.max(1, Math.round(s.every))} days. ${s.done} of ${s.ls.length} lessons finished (${Math.round(s.frac * 100)}% of the cards).`,
+          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}、${s.with}と並行、約${Math.max(1, Math.round(s.every))}日に1レッスン。${s.ls.length}レッスン中${s.done}レッスン完了（カードの${Math.round(s.frac * 100)}%）。`))}">
           <span class="tl-bar grammar" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.frac * 100).toFixed(1)}%"></i></span>
           ${todayLine}
         </div>
@@ -389,7 +450,7 @@
       </section>
 
       ${gNow ? `<section class="card">
-        <h2>${t('Grammar now: ', '文法の現在：')}<a href="grammar.html#lesson-${gNow.n}">${lessonName(gNow)}</a></h2>
+        <h2>${t('Grammar now: ', '文法の現在：')}<a href="level.html?level=${gNow.level}#lesson-${gNow.n}">${lessonName(gNow)}</a></h2>
         <div class="now">
           <div>
             <div class="big" lang="ja">${esc(gNow.title)}</div>
@@ -458,17 +519,7 @@
         ${legend(s.bonus)}
         <div class="kgrid">${s.bonus.map(tile).join('')}</div>
       </section>` : ''}
-      ${(() => {
-        const g = gLevel(l);
-        if (!g.all.length) return '';
-        return `<section class="card">
-        <h2>${t('Grammar', '文法')}</h2>
-        ${g.tracked.length ? `<div class="meter-row" style="margin:0 0 12px"><span>${t('Learned', '学習済み')}</span>${meter(g.done / g.tracked.length, 'grammar')}<span class="num">${num(g.done)} / ${num(g.tracked.length)}</span></div>`
-          : `<p class="muted small" style="margin-top:-6px">${t('No practice cards at this level yet; these points are for reference.', 'このレベルの練習カードはまだありません。以下は参考用です。')}</p>`}
-        <div class="chips">${g.all.map(gLink).join('')}</div>
-        <p class="small" style="margin:10px 0 0"><a href="grammar.html#lv-${l}">${t('Explanations and examples', '解説と例文')}</a></p>
-      </section>`;
-      })()}
+      ${gSection(l)}
       <section class="card">
         <h2>${t('Vocab', '語彙')}</h2>
         <div class="meter-row" style="margin:0 0 12px"><span>${t('Learned', '学習済み')}</span>${meter(s.wTotal ? s.wLearned / s.wTotal : 0, 'vocab')}<span class="num">${num(s.wLearned)} / ${num(s.wTotal)}</span></div>
@@ -479,6 +530,8 @@
           : `<p class="muted">${t('No deck for this level yet.', 'このレベルのデッキはまだありません。')}</p>`}
       </section>`;
 
+    window.addEventListener('hashchange', openHash);
+    openHash();
     if (!words.length) return;
     const draw = () => {
       const q = $('#q').value.trim().toLowerCase(), only = $('#only').checked;
@@ -516,7 +569,7 @@
           <p>ここにあるものはすべて${ANKI}で学習しています。Ankiは、忘れそうになる直前にカードをもう一度出してくれる暗記カードアプリです。漢字と語彙のデッキを交互に進め、文法を並行して学習しています。</p>
           <p><b><i class="dot"></i>漢字。</b>『Remembering the Kanji』という本の方法で覚えています。漢字ごとに英語のキーワードと、部品を組み合わせた短い物語を作るので、複雑な字も、すでに知っている部品の組み合わせになります。デッキは実際の日本語での使用頻度順に並んでいて、どの漢字も、その部品になる漢字より後に出てきます。新しい漢字は1日${kanjiPace}字、全部で${num(kanjiTotal)}字です。</p>
           <p><b><i class="dot vocab"></i>語彙。</b>単語は「JLPT Tango」デッキで覚えます。日本語能力試験（JLPT）のN5（最もやさしい）からN1（最も難しい）まで、レベルごとに1つあります。ほとんどの単語に例文と音声が付いています。新しいカード：${vocabPace}。</p>
-          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。決まった枚数ではなくレッスン単位で進め、1レッスンは1回で終えられる量です（1日${(plan.grammar && plan.grammar.lessons_per_day) || 1}レッスン、全${gLessons.length}レッスン）。各項目の解説は<a href="grammar.html">文法のページ</a>にあります。</p>
+          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。決まった枚数ではなくレッスン単位で進めます。1レッスンは1回で終えられる量（最大4〜5項目）で、同じレベルの語彙デッキの期間に均等に割り振っています（全${gLessons.length}レッスン）。各項目の解説は、それぞれのレベルのページ（<a href="level.html?level=N5#grammar">N5</a>など）にあります。</p>
           <p>漢字と語彙は交互に進めます。まず漢字をひとまとまり、次にその漢字を使うレベルの語彙です。新しいカードに加えて、毎日これまでのカードの復習があり、時間の大半は復習にかかります。</p>
           ${table}
           <p class="muted small">毎日のペースを守れば、計画は${fmt(last.st.end)}に終わります。</p>
@@ -560,7 +613,7 @@
           <p>Everything here is studied in ${ANKI}, a flashcard app that shows each card again just before I would forget it. I work through kanji and vocabulary decks one after the other, with grammar alongside.</p>
           <p><b><i class="dot"></i>Kanji.</b> I learn kanji with the method from the book <i>Remembering the Kanji</i>. Each kanji gets an English keyword and a short story built from its parts, so a complicated character becomes a few pieces I already know. My decks are ordered by how often each kanji turns up in real Japanese, and every kanji comes after the parts it is made of. I learn ${kanjiPace} new kanji a day, ${num(kanjiTotal)} in all.</p>
           <p><b><i class="dot vocab"></i>Vocabulary.</b> Words come from the JLPT Tango decks, one for each level of the Japanese Language Proficiency Test, from N5 (easiest) to N1 (hardest). Most words come with an example sentence and audio. New cards: ${vocabPace}.</p>
-          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. I take it as lessons, not a fixed number of cards: each lesson is sized to finish in one sitting, and I do ${(plan.grammar && plan.grammar.lessons_per_day) || 1} a day, ${gLessons.length} in all. The <a href="grammar.html">grammar page</a> explains every point.</p>
+          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. I take it as lessons, not a fixed number of cards: each lesson is up to four or five points, sized to finish in one sitting, and a level's lessons are spread evenly through the vocabulary deck of the same level (${gLessons.length} lessons in all). Each level page (<a href="level.html?level=N5#grammar">N5</a>, for example) explains its points.</p>
           <p>Kanji and vocabulary alternate: a block of kanji first, then the vocabulary level that uses them. On top of the new cards, each day has reviews of older ones, and those take most of the time.</p>
           ${table}
           <p class="muted small">If I keep to the daily pace, the plan finishes on ${fmt(last.st.end)}.</p>
@@ -595,68 +648,6 @@
           </ul>
         </section>
       </div>`;
-  }
-
-  function renderGrammar() {
-    const refs = gpts.filter((p) => !p.t).length;
-    const point = (p) => `<details class="gp ${p.state}" id="gp-${p.id}">
-        <summary><span class="gp-mark" aria-hidden="true"></span><span class="gp-form" lang="ja">${esc(p.form)}</span><span class="gp-title">${esc(p.title)}</span>
-          <span class="gp-stat">${p.t ? `${p.l} / ${p.t}` : ''} <small>${gStateLabel[p.state]}</small></span></summary>
-        <div class="gp-body">
-          <p>${esc(p.sum)}</p>
-          ${p.ex.length ? `<ul class="gp-ex">${p.ex.map((e) => `<li><span lang="ja">${e.j}</span><small>${esc(e.e)}</small></li>`).join('')}</ul>` : ''}
-          ${p.tk.length ? `<blockquote><b>Tae Kim:</b> ${p.tk.map(esc).join(' ')}</blockquote>` : ''}
-          <p class="muted small">${[
-            p.t ? t(`${p.l} of ${p.t} cards reviewed${p.c > p.t ? `, plus ${p.c - p.t} practice cards in the same lesson` : ''}`, `カード${p.t}枚中${p.l}枚を復習済み${p.c > p.t ? `（同じレッスンの練習カード${p.c - p.t}枚）` : ''}`)
-              : t('No practice cards for this point, so it is not tracked', '練習カードがないため、記録の対象外です'),
-            p.lesson && `<a href="#lesson-${p.lesson.n}">${lessonName(p.lesson)}</a>`,
-            p.s && t(`started ${fmt(p.s)}`, `${fmt(p.s)}開始`), p.d && t(`learned ${fmt(p.d)}`, `${fmt(p.d)}に学習`),
-          ].filter(Boolean).join(' · ')}${p.url ? ` · <a href="${esc(p.url)}">${t("Full section in Tae Kim's guide", 'Tae Kimのガイドで読む')}</a>` : ''}</p>
-        </div>
-      </details>`;
-    const lesson = (L) => `<div class="gl ${L.state}" id="lesson-${L.n}">
-        <h3 class="gl-h"><span class="gl-n">${lessonName(L)}</span><span class="gl-t" lang="ja">${esc(L.title)}</span>
-          <span class="gl-stat">${[L.state === 'done' && L.d ? t(`finished ${fmt(L.d)}`, `${fmt(L.d)}完了`) : L.day !== undefined && fmt(dstr(L.day), { year: undefined }), `${L.l} / ${L.t} ${t('cards', '枚')}`].filter(Boolean).join(' · ')}</span></h3>
-        ${L.pts.map((x) => x.part[0] === 1 ? point(x.p)
-          : `<a class="gp-cont" href="#gp-${x.p.id}"><b lang="ja">${esc(x.p.form)}</b> ${esc(x.p.title)} <small>${t(`more practice, part ${x.part[0]} of ${x.part[1]}`, `練習の続き（${x.part[1]}回中${x.part[0]}回目）`)}</small></a>`).join('')}
-      </div>`;
-    const sections = LEVELS.map((l) => {
-      const g = gLevel(l);
-      if (!g.all.length) return '';
-      const st = gStages.find((x) => x.level === l);
-      const ls = gLessons.filter((L) => L.level === l), loose = g.all.filter((p) => !p.lesson);
-      return `<section class="card" id="lv-${l}">
-        <h2>${l}${st ? `<span class="h2-sub">${t(`${ls.length} lessons`, `${ls.length}レッスン`)} · ${fmt(dstr(st.start))}${t(' – ', '〜')}${fmt(dstr(st.end))}</span>` : ''}</h2>
-        ${ls.length ? `<div class="meter-row" style="margin:0 0 12px"><span>${t('Lessons', 'レッスン')}</span>${meter(st ? st.frac : 0, 'grammar')}<span class="num">${num(ls.filter((L) => L.state === 'done').length)} / ${num(ls.length)}</span></div>`
-          : `<p class="muted small" style="margin-top:-6px">${t('No practice cards at this level yet; these points are for reference.', 'このレベルの練習カードはまだありません。以下は参考用です。')}</p>`}
-        ${ls.map(lesson).join('')}
-        ${loose.length ? `<div class="gl"><h3 class="gl-h"><span class="gl-n">${t('Not in a lesson', 'レッスン外')}</span><span class="gl-stat">${t('no cards, reference only', 'カードなし・参考用')}</span></h3>${loose.map(point).join('')}</div>` : ''}
-      </section>`;
-    }).join('');
-
-    app.innerHTML = `
-      <h1>${t('Grammar', '文法')}</h1>
-      <div class="tiles">
-        <div class="tile"><div class="label">${t('Points learned', '学習済みの項目')}</div><div class="value">${num(gDone.length)}</div><div class="sub">${t(`of ${num(gTracked.length)} with practice cards`, `練習カードのある${num(gTracked.length)}項目中`)}</div></div>
-        <div class="tile"><div class="label">${t('Lessons finished', '完了したレッスン')}</div><div class="value">${num(gLessonsDone.length)}</div><div class="sub">${t(`of ${num(gLessons.length)}`, `${num(gLessons.length)}レッスン中`)}${gNow ? ` · ${t('next: ', '次：')}<a href="#lesson-${gNow.n}">${lessonName(gNow)}</a>` : ''}</div></div>
-        <div class="tile"><div class="label">${t('Grammar cards reviewed', '復習した文法カード')}</div><div class="value">${num(gpts.reduce((n, p) => n + p.cl, 0))}</div><div class="sub">${t(`of ${num(gpts.reduce((n, p) => n + p.c, 0))}`, `${num(gpts.reduce((n, p) => n + p.c, 0))}枚中`)}</div></div>
-      </div>
-      <p class="muted small" style="max-width:68ch;margin:14px 0 0">${t(
-        `Grammar is a course of ${gLessons.length} lessons that follows Tae Kim's grammar guide, grouped by JLPT level with the most common points first. A lesson is one sitting: several small points together, one larger point, or part of a point that needs more than a day. Each lesson is a deck in Anki holding Tae Kim's explanation cards and anime sentences from the JLAB deck that use the point. The later lessons take five points each from A Dictionary of Intermediate Japanese Grammar, which covers more of N3 and part of N2 and N1. A point counts as learned once every card that teaches it has been reviewed. ${refs} points have no cards and are listed for reference only. Open a point for an explanation and examples.`,
-        `文法は全${gLessons.length}レッスンのコースです。Tae Kimの文法ガイドに沿い、JLPTレベルごとに、よく使う項目から並べています。1レッスンは1回分の学習で、小さな項目をいくつかまとめたもの、大きな項目1つ、または1日では終わらない項目の一部です。各レッスンはAnkiのデッキ1つで、Tae Kimの解説カードと、その項目を使うJLABデッキのアニメの文が入っています。後半のレッスンは『A Dictionary of Intermediate Japanese Grammar』から5項目ずつ取り、N3の残りとN2・N1の一部を扱います。その項目を教えるカードをすべて復習すると「学習済み」になります。カードのない${refs}項目は参考用です。項目を開くと解説と例文が出ます。`)}</p>
-      ${sections}
-      <p class="muted small" style="max-width:68ch">${t(
-        `Example sentences and quoted explanations are from Tae Kim's <a href="https://guidetojapanese.org/learn/grammar">A Guide to Japanese Grammar</a>, used under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/">CC BY-NC-SA 3.0</a>, and this page is shared under the same licence. The short summaries and the JLPT levels are my own, and the levels are a judgement, since there is no official list.`,
-        `例文と引用した解説はTae Kimの<a href="https://guidetojapanese.org/learn/grammar">A Guide to Japanese Grammar</a>（<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/">CC BY-NC-SA 3.0</a>）からのもので、このページも同じライセンスで公開しています。短い要約とJLPTレベルの分類は私自身によるものです。公式のリストはないため、レベルは目安です。`)}</p>`;
-
-    const openHash = () => {
-      const el = location.hash && document.getElementById(location.hash.slice(1));
-      if (!el) return;
-      if (el.tagName === 'DETAILS') el.open = true;
-      el.scrollIntoView();
-    };
-    window.addEventListener('hashchange', openHash);
-    openHash();
   }
 
   function renderLog() {

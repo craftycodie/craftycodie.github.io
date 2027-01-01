@@ -10,8 +10,13 @@
     "tag_prefix": "gp::",
     "practice_prefix": "gpv::",
     "lesson_prefix": "lesson::",
-    "start": "2027-02-12",
-    "lessons_per_day": 1
+    "alongside": {
+      "N5": "tango-n5",
+      "N4": "tango-n4",
+      "N3": "tango-n3",
+      "N2": "tango-n2",
+      "N1": "tango-n1"
+    }
   },
   "stages": [
     {
