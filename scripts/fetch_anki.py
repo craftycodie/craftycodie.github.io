@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Build site/data/anki.json from an Anki collection.
+
+By default the collection is downloaded from AnkiWeb (download only, never
+upload) using ANKIWEB_USER / ANKIWEB_PASS. Pass --collection PATH to read a
+local collection file instead.
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# note type -> (word field, reading field, meaning field)
+WORD_FIELDS = {
+    "LLJ - JLPT Tango Japanese": ("Tango_Vocab_Japanese", "Tango_Vocab_Furigana", "Tango_Vocab_English"),
+    "Japanese sentences": ("VocabKanji", "VocabFurigana", "VocabDef"),
+}
+KANJI_FIELDS = ("Kanji", "Kanji Keyword")
+
+
+def clean(text: str) -> str:
+    text = re.sub(r"<br\s*/?>|</div>", " ", text or "")
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def reading(furigana: str) -> str:
+    """'食[た]べる' -> 'たべる'."""
+    text = clean(furigana)
+    text = re.sub(r"[^\s\[\]]+\[([^\]]*)\]", r"\1", text)
+    return text.replace(" ", "")
+
+
+def download_collection(workdir: Path):
+    from anki.collection import Collection
+    from anki.sync_pb2 import SyncCollectionResponse as R
+
+    user, password = os.environ.get("ANKIWEB_USER"), os.environ.get("ANKIWEB_PASS")
+    if not user or not password:
+        return None
+    col = Collection(str(workdir / "collection.anki2"))
+    auth = col.sync_login(username=user, password=password, endpoint=None)
+    out = col.sync_collection(auth, False)
+    if out.new_endpoint:
+        auth.endpoint = out.new_endpoint
+    if out.required == R.FULL_UPLOAD:
+        raise SystemExit("AnkiWeb has no collection to download; refusing to upload.")
+    if out.required in (R.FULL_SYNC, R.FULL_DOWNLOAD):
+        col.close_for_full_sync()
+        col.full_upload_or_download(auth=auth, server_usn=None, upload=False)
+        col.reopen(after_full_sync=True)
+    return col
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--collection", help="read this local collection file instead of AnkiWeb")
+    ap.add_argument("--plan", default=str(ROOT / "site" / "plan.json"))
+    ap.add_argument("--out", default=str(ROOT / "site" / "data" / "anki.json"))
+    args = ap.parse_args()
+
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    tz = ZoneInfo(plan.get("timezone", "UTC"))
+    rollover = timedelta(hours=plan.get("rollover_hour", 4))
+
+    def day(ms: int) -> str:
+        return (datetime.fromtimestamp(ms / 1000, tz) - rollover).date().isoformat()
+
+    tmp = tempfile.TemporaryDirectory()
+    if args.collection:
+        from anki.collection import Collection
+        col, source = Collection(args.collection), "local"
+    else:
+        col, source = download_collection(Path(tmp.name)), "ankiweb"
+        if col is None:
+            print("ANKIWEB_USER / ANKIWEB_PASS not set; keeping the existing anki.json.")
+            return 0
+
+    # deck id -> stage
+    stage_of_deck = {}
+    for d in col.decks.all_names_and_ids():
+        for st in plan["stages"]:
+            if any(d.name == n or d.name.startswith(n + "::") for n in st.get("decks", [])):
+                stage_of_deck[d.id] = st["id"]
+
+    fields = {}  # mid -> (model name, {field name: index})
+    for m in col.models.all():
+        fields[m["id"]] = (m["name"], {f["name"]: i for i, f in enumerate(m["flds"])})
+
+    cards = {}  # cid -> (nid, stage, type, ivl)
+    for cid, nid, did, odid, ctype, ivl in col.db.all("select id, nid, did, odid, type, ivl from cards"):
+        st = stage_of_deck.get(odid or did)
+        if st:
+            cards[cid] = (nid, st, ctype, ivl)
+
+    # First review of each card since it was last reset, plus daily activity.
+    first = {}
+    activity = defaultdict(lambda: [0, 0])
+    for rid, cid, rtype, ivl, ms in col.db.all("select id, cid, type, ivl, time from revlog order by id"):
+        if cid not in cards:
+            continue
+        if rtype == 4:
+            if ivl == 0:
+                first.pop(cid, None)  # card was reset to new
+            continue
+        first.setdefault(cid, rid)
+        a = activity[day(rid)]
+        a[0] += 1
+        a[1] += ms
+
+    stages = {st["id"]: {"total": 0, "learned": 0, "mature": 0, "daily": defaultdict(int)} for st in plan["stages"]}
+    note_learned = {}  # nid -> (stage, learned?, first review ms or None)
+    for cid, (nid, st, ctype, ivl) in cards.items():
+        s = stages[st]
+        s["total"] += 1
+        learned = ctype != 0
+        when = first.get(cid) if learned else None
+        if learned:
+            s["learned"] += 1
+            if ctype == 2 and ivl >= 21:
+                s["mature"] += 1
+            if when:
+                s["daily"][day(when)] += 1
+        prev = note_learned.get(nid)
+        if prev:
+            learned = learned or prev[1]
+            when = min(x for x in (when, prev[2]) if x) if (when or prev[2]) else None
+        note_learned[nid] = (st, learned, when)
+
+    kind = {st["id"]: st for st in plan["stages"]}
+    kanji, words = [], []
+    nids = list(note_learned)
+    for i in range(0, len(nids), 500):
+        chunk = nids[i:i + 500]
+        for nid, mid, flds in col.db.all(f"select id, mid, flds from notes where id in ({','.join(map(str, chunk))})"):
+            st, learned, when = note_learned[nid]
+            name, idx = fields[mid]
+            f = flds.split("\x1f")
+            get = lambda k: f[idx[k]] if k in idx else ""
+            date = day(when) if when else None
+            if kind[st]["kind"] == "kanji" and KANJI_FIELDS[0] in idx:
+                k = clean(get(KANJI_FIELDS[0]))
+                if len(k) == 1:
+                    kanji.append({"k": k, "kw": clean(get(KANJI_FIELDS[1])), "s": st, "l": learned, "d": date})
+            elif kind[st]["kind"] == "vocab" and name in WORD_FIELDS:
+                w, r, m = WORD_FIELDS[name]
+                word = re.sub(r"\[[^\]]*\]", "", clean(get(w)))
+                if word:
+                    words.append({"w": word, "r": reading(get(r)), "m": clean(get(m))[:160],
+                                  "s": st, "l": learned, "d": date})
+    col.close()
+
+    kanji.sort(key=lambda x: (x["s"], x["k"]))
+    words.sort(key=lambda x: (x["s"], x["r"], x["w"]))
+    for s in stages.values():
+        s["daily"] = dict(sorted(s["daily"].items()))
+    out = {
+        "stages": stages,
+        "activity": {d: {"reviews": a[0], "minutes": round(a[1] / 60000)} for d, a in sorted(activity.items())},
+        "kanji": kanji,
+        "words": words,
+    }
+    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    meta = Path(args.out).with_name("meta.json")
+    meta.write_text(json.dumps({"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source}) + "\n")
+    print(f"{source}: {len(kanji)} kanji, {len(words)} words, " +
+          ", ".join(f"{k} {v['learned']}/{v['total']}" for k, v in stages.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
