@@ -35,7 +35,7 @@
       ],
       "pace": 20,
       "start": "2027-04-01",
-      "end": "2027-04-16"
+      "end": "2027-04-19"
     },
     {
       "id": "tango-n4",
@@ -46,8 +46,8 @@
         "JLPT Tango::JLPT Tango N4"
       ],
       "pace": 40,
-      "start": "2027-04-17",
-      "end": "2027-06-16"
+      "start": "2027-04-20",
+      "end": "2027-06-19"
     },
     {
       "id": "rtk03",
@@ -57,8 +57,8 @@
         "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 03"
       ],
       "pace": 20,
-      "start": "2027-06-17",
-      "end": "2027-07-09"
+      "start": "2027-06-20",
+      "end": "2027-07-17"
     },
     {
       "id": "tango-n3",
@@ -69,8 +69,8 @@
         "Ankidrone Essentials V9::3. JLPT Tango N3"
       ],
       "pace": 20,
-      "start": "2027-07-10",
-      "end": "2027-10-20",
+      "start": "2027-07-18",
+      "end": "2027-10-28",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
       "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     },
@@ -82,8 +82,8 @@
         "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 04"
       ],
       "pace": 20,
-      "start": "2027-10-21",
-      "end": "2027-11-12"
+      "start": "2027-10-29",
+      "end": "2027-11-18"
     },
     {
       "id": "tango-n2",
@@ -94,8 +94,8 @@
         "Ankidrone Essentials V9::4. JLPT Tango N2"
       ],
       "pace": 20,
-      "start": "2027-11-13",
-      "end": "2028-02-03",
+      "start": "2027-11-19",
+      "end": "2028-02-09",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
       "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     },
@@ -107,8 +107,8 @@
         "Kana and Kanji::Remembering the Kanji::Remembering the Kanji Optimized Part 05"
       ],
       "pace": 20,
-      "start": "2028-02-04",
-      "end": "2028-03-09"
+      "start": "2028-02-10",
+      "end": "2028-03-14"
     },
     {
       "id": "tango-n1",
@@ -119,8 +119,8 @@
         "Ankidrone Essentials V9::5. JLPT Tango N1"
       ],
       "pace": 20,
-      "start": "2028-03-10",
-      "end": "2028-06-19",
+      "start": "2028-03-15",
+      "end": "2028-06-24",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced",
       "note_ja": "Ankidroneのデッキで代用中です（LLJ版を入手するまで）。"
     }
