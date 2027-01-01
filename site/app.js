@@ -95,12 +95,12 @@
   }
   const stages = plan.stages.map(stageInfo);
   const kanjiStages = new Set(plan.stages.filter((s) => s.kind === 'kanji').map((s) => s.id));
-  const stageById = Object.fromEntries(plan.stages.map((s) => [s.id, s]));
-  const kanjiByChar = Object.fromEntries(anki.kanji.map((k) => [k.k, k]));
+    const kanjiByChar = Object.fromEntries(anki.kanji.map((k) => [k.k, k]));
   const meter = (frac, cls) => `<div class="meter ${cls || ''}"><i style="width:${(Math.min(1, frac) * 100).toFixed(1)}%"></i></div>`;
 
   function levelStats(l) {
-    const chars = [...(jlpt[l] || '')];
+    const kid = plan.stages.filter((s) => s.kind === 'kanji' && s.level === l).map((s) => s.id);
+    const chars = anki.kanji.filter((k) => kid.includes(k.s)).map((k) => k.k);
     const ids = plan.stages.filter((s) => s.kind === 'vocab' && s.level === l).map((s) => s.id);
     const words = anki.words.filter((w) => ids.includes(w.s));
     const est = plan.stages.filter((s) => ids.includes(s.id)).reduce((n, s) => n + (s.estimate_words || 0), 0);
@@ -209,7 +209,7 @@
 
       <section class="card">
         <h2>Timeline</h2>
-        <div class="legend"><span><i class="dot"></i>Kanji (RTK)</span><span><i class="dot vocab"></i>Vocab (Tango)</span><span>Solid = learned · line = today</span></div>
+        <div class="legend"><span><i class="dot"></i>Kanji</span><span><i class="dot vocab"></i>Vocab (Tango)</span><span>Solid = learned · line = today</span></div>
         <div class="tl">${rows}</div>
         <div class="tl-axis"><span></span><div class="tl-ticks">${ticks.join('')}</div></div>
       </section>
@@ -229,11 +229,11 @@
     const l = LEVELS.includes(level) ? level : 'N5';
     const s = levelStats(l);
     document.title = `${l} · Japanese study`;
-    const planned = s.chars.filter((c) => kanjiByChar[c]).length;
+    const onList = new Set(jlpt[l] || '');
+    const listed = s.chars.filter((c) => onList.has(c)).length;
     const tiles = s.chars.map((c) => {
       const k = kanjiByChar[c];
-      if (!k) return `<span class="k off" lang="ja" tabindex="0" data-tip="Not in the plan (RTK Parts 06–07 are skipped)">${c}</span>`;
-      const where = stageById[k.s].title;
+      const where = onList.has(c) ? `on the ${l} exam list` : 'needed for vocab or as a component';
       return k.l
         ? `<span class="k learned" lang="ja" tabindex="0" data-tip="${esc(`${k.kw} · learned ${k.d ? fmt(k.d) : 'earlier'} · ${where}`)}">${c}</span>`
         : `<span class="k" lang="ja" tabindex="0" data-tip="${esc(`${k.kw} · not learned yet · ${where}`)}">${c}</span>`;
@@ -246,7 +246,7 @@
       <section class="card">
         <h2>Kanji</h2>
         <div class="meter-row" style="margin:0 0 12px"><span>Learned</span>${meter(s.chars.length ? s.kLearned / s.chars.length : 0)}<span class="num">${num(s.kLearned)} / ${num(s.chars.length)}</span></div>
-        <div class="legend" style="margin-bottom:10px"><span><span class="k learned" style="width:18px;height:18px;display:inline-block;vertical-align:-4px"></span> learned</span><span>outlined = not yet</span>${planned < s.chars.length ? `<span>dashed = not in the plan (${s.chars.length - planned})</span>` : ''}</div>
+        <div class="legend" style="margin-bottom:10px"><span><span class="k learned" style="width:18px;height:18px;display:inline-block;vertical-align:-4px"></span> learned</span><span>outlined = not yet</span><span>${num(listed)} of these are on the ${l} exam list; the rest are needed for ${l} vocab or as components</span></div>
         <div class="kgrid">${tiles}</div>
       </section>
       <section class="card">
