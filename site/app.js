@@ -45,7 +45,7 @@
   const level = new URLSearchParams(location.search).get('level') || 'N5';
   $('#nav').innerHTML = [['index.html', 'Overview', page === 'index']]
     .concat(LEVELS.map((l) => [`level.html?level=${l}`, l, page === 'level' && level === l]))
-    .concat([['log.html', 'Log', page === 'log']])
+    .concat([['log.html', 'Log', page === 'log'], ['how.html', 'How it works', page === 'how']])
     .map(([h, t, on]) => `<a href="${h}"${on ? ' class="on" aria-current="page"' : ''}>${t}</a>`).join('');
   if (meta && meta.generated) {
     $('#updated').textContent = 'Anki data updated ' + new Date(meta.generated).toLocaleString('en-GB',
@@ -210,6 +210,7 @@
   // ======================= pages =======================
   if (page === 'index') renderIndex();
   else if (page === 'level') renderLevel();
+  else if (page === 'how') renderHow();
   else renderLog();
 
   function renderIndex() {
@@ -356,6 +357,64 @@
     $('#q').addEventListener('input', draw);
     $('#only').addEventListener('change', draw);
     draw();
+  }
+
+  function renderHow() {
+    const paces = (kind) => {
+      const by = {};
+      for (const s of plan.stages) if (s.kind === kind) (by[s.pace] = by[s.pace] || []).push(s.level || s.title);
+      return Object.entries(by).sort((a, b) => b[0] - a[0]);
+    };
+    const kanjiPace = paces('kanji').map(([p]) => p).join(' or ');
+    const list = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]);
+    const vocabPace = paces('vocab').map(([p, ls]) => `${p} a day for ${list(ls)}`).join(', and ');
+    const kanjiTotal = stages.filter((s) => s.st.kind === 'kanji').reduce((n, s) => n + s.total, 0);
+    const last = stages[stages.length - 1];
+    const steps = stages.map((s) => `<tr><td>${esc(s.st.title)}</td><td>${s.st.kind === 'kanji' ? 'Kanji' : 'Vocab'}</td><td class="num">${num(s.total)}</td><td class="num">${s.st.pace}</td><td class="num">${fmt(s.st.start)} – ${fmt(s.st.end)}</td></tr>`).join('');
+
+    app.innerHTML = `
+      <h1>How it works</h1>
+      <div class="prose">
+        <p>This site tracks my Japanese study. This page explains the routine behind the numbers, and what the numbers leave out.</p>
+
+        <section class="card">
+          <h2>The routine</h2>
+          <p>Everything here is studied in <a href="https://apps.ankiweb.net/">Anki</a>, a flashcard app that shows each card again just before I would forget it. I work through two kinds of decks, one after the other.</p>
+          <p><b><i class="dot"></i>Kanji.</b> I learn kanji with the method from the book <i>Remembering the Kanji</i>. Each kanji gets an English keyword and a short story built from its parts, so a complicated character becomes a few pieces I already know. My decks are ordered by how often each kanji turns up in real Japanese, and every kanji comes after the parts it is made of. I learn ${kanjiPace} new kanji a day, ${num(kanjiTotal)} in all.</p>
+          <p><b><i class="dot vocab"></i>Vocabulary.</b> Words come from the JLPT Tango decks, one for each level of the Japanese Language Proficiency Test, from N5 (easiest) to N1 (hardest). Most words come with an example sentence and audio. New cards: ${vocabPace}.</p>
+          <p>The two alternate: a block of kanji first, then the vocabulary level that uses them. On top of the new cards, each day has reviews of older ones, and those take most of the time.</p>
+          <table><thead><tr><th>Stage</th><th>Type</th><th class="num">Cards</th><th class="num">New a day</th><th class="num">Planned</th></tr></thead><tbody>${steps}</tbody></table>
+          <p class="muted small">If I keep to the daily pace, the plan finishes on ${fmt(last.st.end)}.</p>
+        </section>
+
+        <section class="card">
+          <h2>Why I learn more kanji than the exam asks for</h2>
+          <p>My kanji decks go well past what each JLPT level requires. That is on purpose. The more kanji I already know, the more of the Japanese I run into each day I can learn from straight away.</p>
+          <p>On each level's page, the kanji on that level's exam list come first. Below them are the bonus kanji: ones the exam does not list at that level, but which that level's vocabulary uses.</p>
+        </section>
+
+        <section class="card">
+          <h2>What this tracker does not count</h2>
+          <p>The numbers here only cover what goes through these decks and my study log. They leave out:</p>
+          <ul>
+            <li><b>Sentence mining</b>: collecting sentences from things I read, watch and hear, and turning them into my own cards.</li>
+            <li><b>Japanese in the real world</b>: signs, menus, conversations, shows, books, and everything else outside a flashcard.</li>
+            <li><b>Grammar</b>, which is not tracked yet.</li>
+          </ul>
+          <p>None of that fits neatly into a progress bar, but it is the point. The kanji and vocabulary tracked here are the groundwork that makes it possible: once the common kanji and words are familiar, real Japanese becomes something I can pick apart and learn from, instead of a wall of unknown shapes.</p>
+        </section>
+
+        <section class="card">
+          <h2>Where the numbers come from</h2>
+          <ul>
+            <li><b>Progress</b> comes from Anki. After I study and sync, this site picks up the changes within about six hours.</li>
+            <li><b>Learned</b> means a card has had its first review. It does not mean I will never forget it; Anki keeps bringing it back.</li>
+            <li><b>Hours, places and notes</b> come from a log I fill in by hand after each session.</li>
+            <li><b>The streak</b> counts days with a logged session or at least one Anki review. A day runs until 4am, so a late night still counts for the day before.</li>
+            <li><b>The timeline</b> shows the plan at the daily pace. The front page also shows when the current stage would finish at my actual pace over the last week.</li>
+          </ul>
+        </section>
+      </div>`;
   }
 
   function renderLog() {

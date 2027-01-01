@@ -155,3 +155,11 @@ input[type=search] { font: inherit; padding: 5px 10px; border: 1px solid var(--l
   .sess .n { grid-column: 1 / -1; }
   .k { width: 38px; height: 38px; font-size: 21px; }
 }
+
+/* prose pages */
+.prose p, .prose li { max-width: 68ch; }
+.prose p { margin: 0 0 12px; }
+.prose ul { margin: 0 0 12px; padding-left: 20px; }
+.prose li { margin-bottom: 6px; }
+.prose table { margin: 4px 0 10px; }
+.prose a { text-underline-offset: 2px; }
