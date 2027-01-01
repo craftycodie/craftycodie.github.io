@@ -13,7 +13,7 @@
       ],
       "pace": 20,
       "start": "2027-01-01",
-      "end": "2026-12-31"
+      "end": "2027-01-14"
     },
     {
       "id": "tango-n5",
@@ -24,8 +24,8 @@
         "JLPT Tango::JLPT Tango N5"
       ],
       "pace": 40,
-      "start": "2027-01-01",
-      "end": "2027-02-17"
+      "start": "2027-01-15",
+      "end": "2027-03-03"
     },
     {
       "id": "kanji-n4",
@@ -36,8 +36,8 @@
         "Kana and Kanji::JLPT Kanji::2. N4 Kanji"
       ],
       "pace": 20,
-      "start": "2027-02-18",
-      "end": "2027-02-17"
+      "start": "2027-03-04",
+      "end": "2027-03-30"
     },
     {
       "id": "tango-n4",
@@ -48,8 +48,8 @@
         "JLPT Tango::JLPT Tango N4"
       ],
       "pace": 40,
-      "start": "2027-02-18",
-      "end": "2027-04-19"
+      "start": "2027-03-31",
+      "end": "2027-05-30"
     },
     {
       "id": "kanji-n3",
@@ -60,8 +60,8 @@
         "Kana and Kanji::JLPT Kanji::3. N3 Kanji"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19"
+      "start": "2027-05-31",
+      "end": "2027-07-01"
     },
     {
       "id": "tango-n3",
@@ -72,8 +72,8 @@
         "Ankidrone Essentials V9::3. JLPT Tango N3"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19",
+      "start": "2027-07-02",
+      "end": "2027-10-12",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     },
     {
@@ -85,8 +85,8 @@
         "Kana and Kanji::JLPT Kanji::4. N2 Kanji"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19"
+      "start": "2027-10-13",
+      "end": "2027-10-28"
     },
     {
       "id": "tango-n2",
@@ -97,8 +97,8 @@
         "Ankidrone Essentials V9::4. JLPT Tango N2"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19",
+      "start": "2027-10-29",
+      "end": "2028-01-19",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     },
     {
@@ -110,8 +110,8 @@
         "Kana and Kanji::JLPT Kanji::5. N1 Kanji"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19"
+      "start": "2028-01-20",
+      "end": "2028-02-26"
     },
     {
       "id": "tango-n1",
@@ -122,8 +122,8 @@
         "Ankidrone Essentials V9::5. JLPT Tango N1"
       ],
       "pace": 20,
-      "start": "2027-04-20",
-      "end": "2027-04-19",
+      "start": "2028-02-27",
+      "end": "2028-06-07",
       "note": "Ankidrone deck, standing in until the LLJ deck is sourced"
     }
   ]
