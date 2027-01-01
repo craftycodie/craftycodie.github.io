@@ -9,7 +9,10 @@
       "Dictionary of Intermediate Japanese Grammar"
     ],
     "tag_prefix": "gp::",
-    "practice_prefix": "gpv::"
+    "practice_prefix": "gpv::",
+    "start": "2027-01-01",
+    "points_per_day": 2,
+    "single_card_points_per_day": 10
   },
   "stages": [
     {

@@ -181,18 +181,29 @@
       cards: all.reduce((n, p) => n + p.c, 0), cardsDone: all.reduce((n, p) => n + p.cl, 0) };
   };
   const gNow = gTracked.find((p) => p.state !== 'done') || null;
-  // Planned dates per level: the lesson cards in study order at the daily pace.
+  // Planned dates: tracked points in study order at so many points a day.
+  // Points with a single card (the dictionary deck) go at their own, faster rate.
   const gStages = [];
+  let gStatus = '';
   if (plan.grammar && plan.grammar.start) {
-    let cum = 0;
-    const g0 = dnum(plan.grammar.start), pace = plan.grammar.pace || 10;
+    const g0 = dnum(plan.grammar.start), ppd = plan.grammar.points_per_day || 1, spd = plan.grammar.single_card_points_per_day || ppd;
+    let cum = 0, due = 0;
+    for (const p of gTracked) {
+      p.ps = g0 + Math.floor(cum + 1e-9);
+      cum += 1 / (p.c <= 1 ? spd : ppd);
+      p.pe = g0 + Math.ceil(cum - 1e-9) - 1;
+      if (p.pe < today) due++;
+    }
     for (const l of LEVELS) {
       const g = gLevel(l);
-      if (!g.cards) continue;
-      const start = g0 + Math.floor(cum / pace);
-      cum += g.cards;
-      gStages.push({ level: l, start, end: g0 + Math.ceil(cum / pace) - 1, cards: g.cards, cardsDone: g.cardsDone, g });
+      if (!g.tracked.length) continue;
+      gStages.push({ level: l, start: g.tracked[0].ps, end: g.tracked[g.tracked.length - 1].pe, g });
     }
+    const dueTonight = gTracked.filter((p) => p.pe <= today).length, done = gDone.length;
+    gStatus = done >= gTracked.length ? t('Finished', '完了') : today < g0 ? t('Starts ' + fmt(plan.grammar.start), fmt(plan.grammar.start) + '開始')
+      : done < due ? t(`${due - done} ${due - done === 1 ? 'point' : 'points'} behind plan`, `計画より${due - done}項目遅れ`)
+      : done > dueTonight ? t(`${done - dueTonight} ${done - dueTonight === 1 ? 'point' : 'points'} ahead of plan`, `計画より${done - dueTonight}項目先行`)
+      : t('On plan', '計画どおり');
   }
   const gStateLabel = { done: t('learned', '学習済み'), started: t('in progress', '学習中'), new: t('not started', '未学習'), ref: t('reference only', '参考のみ') };
   const gLink = (p) => `<a class="chip gchip ${p.state}" href="grammar.html#gp-${p.id}" data-tip="${esc(`${p.title} · ${p.t ? `${p.l} / ${p.t} ${t('cards', '枚')} · ` : ''}${gStateLabel[p.state]}`)}"><b lang="ja">${esc(p.form)}</b></a>`;
@@ -313,10 +324,10 @@
         </div>
       </div>`).join('') + gStages.map((s) => `
       <div class="tl-row">
-        <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.cardsDone)} / ${num(s.cards)}</span></div>
-        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}, ${plan.grammar.pace} a day. ${num(s.cardsDone)} of ${num(s.cards)} cards. ${s.g.done} of ${s.g.tracked.length} points learned.`,
-          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}、1日${plan.grammar.pace}枚。${num(s.cards)}枚中${num(s.cardsDone)}枚。${s.g.tracked.length}項目中${s.g.done}項目を学習済み。`))}">
-          <span class="tl-bar grammar" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.cards ? s.cardsDone / s.cards * 100 : 0).toFixed(1)}%"></i></span>
+        <div class="tl-label">${t('Grammar', '文法')} ${s.level}<span class="num">${num(s.g.done)} / ${num(s.g.tracked.length)} ${t('points', '項目')}</span></div>
+        <div class="tl-track" tabindex="0" data-tip="${esc(t(`${s.level} grammar: ${fmt(dstr(s.start))} – ${fmt(dstr(s.end))}. ${s.g.done} of ${s.g.tracked.length} points learned (${Math.round(s.g.done / s.g.tracked.length * 100)}%).`,
+          `${s.level}の文法：${fmt(dstr(s.start))}〜${fmt(dstr(s.end))}。${s.g.tracked.length}項目中${s.g.done}項目を学習済み（${Math.round(s.g.done / s.g.tracked.length * 100)}%）。`))}">
+          <span class="tl-bar grammar" style="left:${pos(s.start).toFixed(2)}%;width:${(pos(s.end + 1) - pos(s.start)).toFixed(2)}%"><i style="width:${(s.g.done / s.g.tracked.length * 100).toFixed(1)}%"></i></span>
           ${todayLine}
         </div>
       </div>`).join('');
@@ -377,7 +388,7 @@
           <div>
             <div class="big">${esc(gNow.title)}</div>
             <div style="margin:8px 0">${meter(gNow.l / gNow.t, 'grammar')}</div>
-            <div class="muted small">${t(`${gNow.l} of ${gNow.t} cards for this point`, `この項目のカード ${gNow.t}枚中${gNow.l}枚`)}</div>
+            <div class="muted small">${t(`${gNow.l} of ${gNow.t} cards for this point`, `この項目のカード ${gNow.t}枚中${gNow.l}枚`)}${gStatus ? ` · ${esc(gStatus)}` : ''}</div>
           </div>
           <p class="small" style="margin:0">${esc(gNow.sum)}</p>
         </div>
@@ -496,7 +507,7 @@
           <p>ここにあるものはすべて${ANKI}で学習しています。Ankiは、忘れそうになる直前にカードをもう一度出してくれる暗記カードアプリです。漢字と語彙のデッキを交互に進め、文法を並行して学習しています。</p>
           <p><b><i class="dot"></i>漢字。</b>『Remembering the Kanji』という本の方法で覚えています。漢字ごとに英語のキーワードと、部品を組み合わせた短い物語を作るので、複雑な字も、すでに知っている部品の組み合わせになります。デッキは実際の日本語での使用頻度順に並んでいて、どの漢字も、その部品になる漢字より後に出てきます。新しい漢字は1日${kanjiPace}字、全部で${num(kanjiTotal)}字です。</p>
           <p><b><i class="dot vocab"></i>語彙。</b>単語は「JLPT Tango」デッキで覚えます。日本語能力試験（JLPT）のN5（最もやさしい）からN1（最も難しい）まで、レベルごとに1つあります。ほとんどの単語に例文と音声が付いています。新しいカード：${vocabPace}。</p>
-          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。1日の枚数は決めず、準備ができたら1項目ずつ取り入れます。各項目の解説は<a href="grammar.html">文法のページ</a>にあります。</p>
+          <p><b><i class="dot grammar"></i>文法。</b>文法は語彙と並行して学習します。項目はTae Kimの『A Guide to Japanese Grammar』から取り、よく使うものが先に来るようJLPTレベルごとに分けています。練習にはJLABデッキを使います。アニメの短いセリフで各項目を学ぶデッキです。カードの枚数ではなく項目単位で取り入れ、新しい項目は1日${plan.grammar && plan.grammar.points_per_day ? plan.grammar.points_per_day : 1}つです。各項目の解説は<a href="grammar.html">文法のページ</a>にあります。</p>
           <p>漢字と語彙は交互に進めます。まず漢字をひとまとまり、次にその漢字を使うレベルの語彙です。新しいカードに加えて、毎日これまでのカードの復習があり、時間の大半は復習にかかります。</p>
           ${table}
           <p class="muted small">毎日のペースを守れば、計画は${fmt(last.st.end)}に終わります。</p>
@@ -540,7 +551,7 @@
           <p>Everything here is studied in ${ANKI}, a flashcard app that shows each card again just before I would forget it. I work through kanji and vocabulary decks one after the other, with grammar alongside.</p>
           <p><b><i class="dot"></i>Kanji.</b> I learn kanji with the method from the book <i>Remembering the Kanji</i>. Each kanji gets an English keyword and a short story built from its parts, so a complicated character becomes a few pieces I already know. My decks are ordered by how often each kanji turns up in real Japanese, and every kanji comes after the parts it is made of. I learn ${kanjiPace} new kanji a day, ${num(kanjiTotal)} in all.</p>
           <p><b><i class="dot vocab"></i>Vocabulary.</b> Words come from the JLPT Tango decks, one for each level of the Japanese Language Proficiency Test, from N5 (easiest) to N1 (hardest). Most words come with an example sentence and audio. New cards: ${vocabPace}.</p>
-          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. There is no daily quota here: I bring in one point at a time when I am ready for it. The <a href="grammar.html">grammar page</a> explains every point.</p>
+          <p><b><i class="dot grammar"></i>Grammar.</b> I study grammar alongside vocabulary. The points come from Tae Kim's <i>A Guide to Japanese Grammar</i>, grouped by JLPT level so the most common ones come first. I practise them with the JLAB deck, which teaches each point through short lines from anime. I bring in whole points, not a fixed number of cards: ${plan.grammar && plan.grammar.points_per_day ? plan.grammar.points_per_day : 1} new points a day. The <a href="grammar.html">grammar page</a> explains every point.</p>
           <p>Kanji and vocabulary alternate: a block of kanji first, then the vocabulary level that uses them. On top of the new cards, each day has reviews of older ones, and those take most of the time.</p>
           ${table}
           <p class="muted small">If I keep to the daily pace, the plan finishes on ${fmt(last.st.end)}.</p>
@@ -591,6 +602,7 @@
             p.t ? t(`${p.l} of ${p.t} cards reviewed${p.c > p.t ? `, plus ${p.c - p.t} practice cards in the same lesson` : ''}`, `カード${p.t}枚中${p.l}枚を復習済み${p.c > p.t ? `（同じレッスンの練習カード${p.c - p.t}枚）` : ''}`)
               : t('No practice cards for this point, so it is not tracked', '練習カードがないため、記録の対象外です'),
             p.tag && t(`in Anki: ${p.tag}`, `Ankiのタグ：${p.tag}`),
+            p.pe !== undefined && p.state !== 'done' && t(`planned for ${fmt(dstr(p.pe), { year: undefined })}`, `予定：${fmt(dstr(p.pe), { year: undefined })}`),
             p.s && t(`started ${fmt(p.s)}`, `${fmt(p.s)}開始`), p.d && t(`learned ${fmt(p.d)}`, `${fmt(p.d)}に学習`),
           ].filter(Boolean).join(' · ')}${p.url ? ` · <a href="${esc(p.url)}">${t("Full section in Tae Kim's guide", 'Tae Kimのガイドで読む')}</a>` : ''}</p>
         </div>
