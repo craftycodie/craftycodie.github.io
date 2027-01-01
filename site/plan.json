@@ -5,14 +5,13 @@
   "grammar": {
     "title": "Grammar",
     "decks": [
-      "Jlab's beginner course::Part 1: Listening comprehension",
-      "Dictionary of Intermediate Japanese Grammar"
+      "Grammar"
     ],
     "tag_prefix": "gp::",
     "practice_prefix": "gpv::",
+    "lesson_prefix": "lesson::",
     "start": "2027-02-12",
-    "points_per_day": 2,
-    "single_card_points_per_day": 2
+    "lessons_per_day": 1
   },
   "stages": [
     {
