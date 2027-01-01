@@ -107,6 +107,8 @@ def main() -> int:
     # First review of each card since it was last reset, plus daily activity.
     first = {}
     activity = defaultdict(lambda: [0, 0])
+    plan_start = min(st["start"] for st in plan["stages"])
+    heat = [[0.0] * 24 for _ in range(7)]  # minutes reviewing, by weekday (Mon=0) and hour
     for rid, cid, rtype, ivl, ms in col.db.all("select id, cid, type, ivl, time from revlog order by id"):
         if cid not in cards:
             continue
@@ -118,6 +120,9 @@ def main() -> int:
         a = activity[day(rid)]
         a[0] += 1
         a[1] += ms
+        if day(rid) >= plan_start:
+            t = datetime.fromtimestamp(rid / 1000, tz)
+            heat[t.weekday()][t.hour] += ms / 60000
 
     stages = {st["id"]: {"total": 0, "learned": 0, "mature": 0, "daily": defaultdict(int)} for st in plan["stages"]}
     note_learned = {}  # nid -> (stage, learned?, first review ms or None)
@@ -168,6 +173,7 @@ def main() -> int:
     out = {
         "stages": stages,
         "activity": {d: {"reviews": a[0], "minutes": round(a[1] / 60000)} for d, a in sorted(activity.items())},
+        "heat": [[round(v, 1) for v in row] for row in heat],
         "kanji": kanji,
         "words": words,
     }

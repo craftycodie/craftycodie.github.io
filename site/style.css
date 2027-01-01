@@ -37,7 +37,7 @@ h3 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); font-weight: 600;
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .tile .label { font-size: 13px; color: var(--muted); }
-.tile .value { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.tile .value { font-size: 30px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .tile .sub { font-size: 13px; color: var(--muted); }
 
 /* streak */
@@ -118,6 +118,16 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 14px; }
 input[type=search] { font: inherit; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--bg); color: var(--text); min-width: 200px; }
+
+/* study-time heatmap */
+.hm { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 2px; align-items: center; max-width: 760px; }
+.hm-day, .hm-h { font-size: 11px; color: var(--muted); }
+.hm-h { text-align: left; }
+.hm-c { aspect-ratio: 1; border-radius: 3px; background: var(--track); min-width: 0; }
+.hm-legend { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.hm-legend i { width: 14px; height: 14px; border-radius: 3px; background: var(--track); }
+.hm-legend span:first-child { margin-right: 4px; }
+.hm-legend span:last-child { margin-left: 4px; }
 
 /* hours chart */
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--line); }

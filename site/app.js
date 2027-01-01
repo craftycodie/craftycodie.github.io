@@ -168,6 +168,40 @@
       </div>
     </section>`;
   }
+  // Average over every day since the plan started, rest days included.
+  const planStart = Math.min(...plan.stages.map((s) => dnum(s.start)));
+  const planDays = Math.max(1, today - planStart + 1);
+  const avgMin = Object.entries(minutesByDay).filter(([d]) => dnum(d) >= planStart && dnum(d) <= today).reduce((n, [, m]) => n + m, 0) / planDays;
+
+  // Minutes of logged sessions by weekday (Mon=0) and hour of day.
+  function sessionHeat() {
+    const g = Array.from({ length: 7 }, () => new Array(24).fill(0));
+    for (const s of sessions) {
+      if (!s.start || !s.minutes) continue;
+      const [h, m] = s.start.split(':').map(Number);
+      let wd = (new Date(dnum(s.date) * 864e5).getUTCDay() + 6) % 7, t = h * 60 + m, left = s.minutes;
+      while (left > 0) {
+        const step = Math.min(left, 60 - (t % 60));
+        g[wd][Math.floor(t / 60)] += step;
+        left -= step; t += step;
+        if (t >= 1440) { t = 0; wd = (wd + 1) % 7; }
+      }
+    }
+    return g;
+  }
+  function heatmap(g, unit) {
+    const max = Math.max(...g.flat());
+    if (!max) return '';
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const rows = g.map((row, d) => `<span class="hm-day">${names[d]}</span>` + row.map((v, h) => {
+      const pct = v ? Math.round(18 + 82 * (v / max)) : 0;
+      return `<span class="hm-c" tabindex="0" style="${v ? `background:color-mix(in srgb, var(--kanji) ${pct}%, var(--track))` : ''}" data-tip="${esc(`${names[d]} ${String(h).padStart(2, '0')}:00–${String(h + 1).padStart(2, '0')}:00 · ${v ? fmtDur(Math.max(1, v)) + ' ' + unit : 'nothing'}`)}"></span>`;
+    }).join('')).join('');
+    const axis = '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span class="hm-h">${h % 3 === 0 ? String(h).padStart(2, '0') : ''}</span>`).join('');
+    return `<div class="hm">${rows}${axis}</div>
+      <div class="hm-legend"><span>Less</span>${[0, 18, 45, 72, 100].map((p) => `<i style="${p ? `background:color-mix(in srgb, var(--kanji) ${p}%, var(--track))` : ''}"></i>`).join('')}<span>More · busiest hour: ${fmtDur(max)}</span></div>`;
+  }
+
   const sessionRow = (s) => `<div class="sess"><span class="t">${esc(s.start || '')}${s.end ? '–' + esc(s.end) : ''}</span>
     <span>${s.minutes ? fmtDur(s.minutes) : ''}</span>
     <span>${esc([s.activity, s.place].filter(Boolean).join(' · '))}</span>
@@ -229,7 +263,7 @@
       <div class="tiles">
         <div class="tile"><div class="label">Kanji learned</div><div class="value">${num(kLearned)}</div><div class="sub">of ${num(kTotal)} in the plan</div></div>
         <div class="tile"><div class="label">Words learned</div><div class="value">${num(wLearned)}</div><div class="sub">of ${num(wTotal)} in the plan</div></div>
-        <div class="tile"><div class="label">Hours logged</div><div class="value">${hours(totalMin)}</div><div class="sub">${hours(weekMin)} h in the last 7 days</div></div>
+        <div class="tile"><div class="label">Hours logged</div><div class="value">${hours(totalMin)}</div><div class="sub">${fmtDur(avgMin)} a day on average</div></div>
       </div>
 
       <section class="card">
@@ -347,10 +381,18 @@
       <h1>Study log</h1>
       <div class="tiles">
         <div class="tile"><div class="label">Hours logged</div><div class="value">${hours(totalMin)}</div><div class="sub">across ${num(sessions.length)} sessions</div></div>
+        <div class="tile"><div class="label">Average a day</div><div class="value">${fmtDur(avgMin)}</div><div class="sub">over all ${num(planDays)} ${planDays === 1 ? 'day' : 'days'} since ${fmt(dstr(planStart), { year: undefined })}</div></div>
         <div class="tile"><div class="label">Days studied</div><div class="value">${num(studied)}</div><div class="sub">${studied ? fmtDur(totalMin / studied) + ' on an average study day' : 'none yet'}</div></div>
         <div class="tile"><div class="label">Last 7 days</div><div class="value">${hours(weekMin)}</div><div class="sub">hours</div></div>
-        <div class="tile"><div class="label">Streak</div><div class="value">${streak()}</div><div class="sub">days in a row</div></div>
       </div>
+      <section class="card">
+        <h2>When I study</h2>
+        ${(() => {
+          const a = heatmap(sessionHeat(), 'logged'), b = heatmap(anki.heat || [], 'of Anki reviews');
+          if (!a && !b) return '<p class="muted">No study times yet. Log a session with a start and end time, or do some Anki reviews.</p>';
+          return (a ? `<h3>Logged sessions</h3>${a}` : '') + (b ? `<h3>Anki reviews since ${fmt(dstr(planStart))}</h3>${b}` : '');
+        })()}
+      </section>
       <section class="card">
         <h2>Hours a day, last 30 days</h2>
         <div class="bars">${bars}</div>
